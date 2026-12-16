@@ -120,22 +120,72 @@
                 <a href="https://stripe.com/en-be/privacy" rel="noopener noreferrer">Stripe's privacy policy</a>;
             </li>
             {% endif %}
+            {% if mesure.estActive %}
+            <li>
+                <strong>Matomo, hosted by CF2M</strong> (<code>matomo.cf2m.tech</code>), an audience measurement tool, <strong>only if you have accepted it</strong>:
+                your browser then sends it the pages you view (see “Audience measurement”). It has no access to your account or your orders;
+            </li>
+            {% endif %}
             <li><strong>an encrypted storage service outside the server</strong> for backups: backups are encrypted before being sent there; provider not yet chosen.</li>
         </ul>
         <p>
+            {% if mesure.estActive %}
+            The site uses no embedded social network and no font or resource hosted by a third party. Its only audience analytics tool
+            is Matomo (see “Audience measurement”): <strong>without your consent, your browser contacts only the site itself</strong>;
+            once you accept, it also contacts <code>matomo.cf2m.tech</code>.
+            {% else %}
             The site uses no audience analytics tool, no embedded social network, and no font or resource hosted by a
             third party: your browser contacts only the site itself.
+            {% endif %}
             When you create an account or change your password, the site may check that the password does not appear in a
             known data breach; only a fragment of a hash of the password is then sent to the “Have I Been Pwned” service,
             never the password itself or your email address.
         </p>
 
+        {% if mesure.estActive %}
+        <h2>Audience measurement</h2>
+        <p>
+            <strong>Purpose:</strong> to know how much the site is visited (page views, where visits come from) in order to improve it.
+            <strong>Legal basis:</strong> your consent (Art. 6.1.a GDPR), which you give or decline in the banner shown at the bottom of the page.
+        </p>
+        <ul>
+            <li>
+                <strong>Recipient:</strong> Matomo, hosted by CF2M (<code>matomo.cf2m.tech</code>). If you accept, your browser sends it
+                the address of the page you view (<strong>without the query string and without any token or account, order or link identifier</strong>, which are masked before sending),
+                its title, the previous page, the date and time, your IP address, and technical characteristics of your browser (system, screen size, language).
+                Back-office pages are counted in the same way (addresses and titles masked).
+            </li>
+            <li>
+                <strong>Before you consent, or if you decline:</strong> no request is sent to Matomo and no measurement cookie is set.
+            </li>
+            <li>
+                <strong>Cookies set only after you consent:</strong> <code>_pk_id</code> (visitor identifier, 13 months) and <code>_pk_ses</code> (visit session, 30 minutes).
+                Your choice is remembered in your browser's local storage (key <code>consentement_mesure</code>, never sent to the server) for 6 months, after which you are asked again.
+            </li>
+            <li>
+                <strong>Withdrawing your consent:</strong> click “Manage cookies” at the bottom of any page, then “Decline”: the measurement cookies are deleted and tracking stops.
+                You can also clear the site's cookies and storage in your browser settings.
+            </li>
+            <li>
+                <strong>Retention:</strong> measurement data is kept by CF2M, in Matomo, for the period it has configured.
+            </li>
+        </ul>
+        {% endif %}
+
         <h2>Cookies and local storage</h2>
+        {% if mesure.estActive %}
+        <p>
+            The site uses cookies and storage that are <strong>strictly necessary</strong> for its operation or for a setting you have requested,
+            which do not require your consent. The <strong>audience measurement cookies</strong> (<code>_pk_id</code>, <code>_pk_ses</code>) are set
+            <strong>only with your consent</strong>. No advertising or tracking cookie is set.
+        </p>
+        {% else %}
         <p>
             The site uses <strong>only cookies and storage that are strictly necessary</strong> for its operation or for a
             setting you have requested. No advertising, audience measurement or tracking cookie is set:
             <strong>no consent banner is therefore required</strong>.
         </p>
+        {% endif %}
         <table>
             <thead>
                 <tr><th>Name</th><th>Purpose</th><th>Duration</th></tr>
@@ -171,6 +221,23 @@
                     <td>Remember whether piano sound is enabled (off by default). Stays on your device and is never sent to the server.</td>
                     <td>Until you clear it</td>
                 </tr>
+                {% if mesure.estActive %}
+                <tr>
+                    <td>Browser local storage, key <code>consentement_mesure</code> (this is not a cookie)</td>
+                    <td>Remember your choice (accepted or declined) for audience measurement. Stays on your device and is never sent to the server.</td>
+                    <td>6 months, then you are asked again</td>
+                </tr>
+                <tr>
+                    <td><code>_pk_id</code> cookie (Matomo)</td>
+                    <td>Tell visitors apart for audience measurement. Set <strong>only after you consent</strong>.</td>
+                    <td>13 months</td>
+                </tr>
+                <tr>
+                    <td><code>_pk_ses</code> cookie (Matomo)</td>
+                    <td>Identify the current visit for audience measurement. Set <strong>only after you consent</strong>.</td>
+                    <td>30 minutes</td>
+                </tr>
+                {% endif %}
             </tbody>
         </table>
         <p>

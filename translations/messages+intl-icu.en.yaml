@@ -304,3 +304,11 @@ mot_de_passe:
     lien_introuvable: "Reset link not found. Please make a new request."
     lien_invalide: "This reset link is invalid or has expired. Please make a new request."
     modifie: "Your password has been changed. You can now log in."
+
+mesure:
+  titre: "Audience measurement"
+  texte: "With your consent, this site measures its traffic using Matomo, hosted by CF2M, and sets two cookies to do so. Without your consent, nothing is stored and Matomo is not contacted. You can change your mind at any time."
+  en_savoir_plus: "Learn more (privacy policy)"
+  accepter: "Accept"
+  refuser: "Decline"
+  gerer: "Manage cookies"
