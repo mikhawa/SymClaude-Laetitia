@@ -83,8 +83,8 @@ export function nettoyerUrl(brut, origineSite) {
 }
 
 /**
- * Référent à transmettre : nettoyé comme une adresse du site s'il en vient, laissé tel quel s'il vient d'un autre
- * site (il ne contient alors rien qui nous appartienne) ; chaîne vide s'il est vide ou illisible.
+ * Référent à transmettre : nettoyé comme une adresse du site s'il en vient ; s'il vient d'un autre site, réduit à
+ * son origine et son chemin (sans requête ni fragment) ; chaîne vide s'il est vide, illisible ou non http(s).
  */
 export function nettoyerReferent(referent, origineSite) {
     if (typeof referent !== 'string' || referent === '') {
@@ -97,7 +97,11 @@ export function nettoyerReferent(referent, origineSite) {
         return '';
     }
 
-    return url.origin === origineSite ? nettoyerUrl(referent, origineSite) : referent;
+    if (url.origin === origineSite) {
+        return nettoyerUrl(referent, origineSite);
+    }
+    // Site externe : adresse sans chaîne de requête ni fragment (les paramètres d'un autre site peuvent porter des jetons).
+    return url.protocol === 'https:' || url.protocol === 'http:' ? `${url.origin}${url.pathname}` : '';
 }
 
 /**
@@ -109,21 +113,38 @@ export function titreAnonymise(titre, urlNettoyee) {
 }
 
 /**
- * Filtre des requêtes envoyées à Matomo (`setCustomRequestProcessing`). Le suivi des liens enverrait sinon la cible
- * telle quelle, y compris une adresse email (`mailto:`) ou un numéro (`tel:`). Une requête dont le paramètre `link` ou
- * `download` ne commence pas par https:// est neutralisée en entier (`rec=0` : Matomo ne l'enregistre pas). Retirer
- * seulement le paramètre la transformerait en page vue de la page courante, ce qui fausserait les statistiques.
+ * Filtre des requêtes envoyées à Matomo (`setCustomRequestProcessing`), pour le suivi des liens :
+ *  - une requête dont le paramètre `link` ou `download` ne commence pas par https:// (mailto:, tel:, http:…) est
+ *    neutralisée en entier (`rec=0` : Matomo ne l'enregistre pas). Retirer seulement le paramètre la transformerait
+ *    en page vue de la page courante, ce qui fausserait les statistiques ;
+ *  - sinon, l'adresse de la cible est réduite à son origine et son chemin (sans requête ni fragment).
  *
  * @param {string} requete chaîne de requête (« idsite=4&rec=1&link=… »)
  * @returns {string}
  */
 export function filtrerRequete(requete) {
     const parametres = new URLSearchParams(requete);
+    let modifiee = false;
     for (const nom of ['link', 'download']) {
-        if (parametres.has(nom) && !parametres.get(nom).startsWith('https://')) {
+        if (!parametres.has(nom)) {
+            continue;
+        }
+        const valeur = parametres.get(nom);
+        let cible;
+        try {
+            cible = valeur.startsWith('https://') ? new URL(valeur) : null;
+        } catch (e) {
+            cible = null;
+        }
+        if (cible === null) {
             return 'rec=0';
+        }
+        const propre = `${cible.origin}${cible.pathname}`;
+        if (propre !== valeur) {
+            parametres.set(nom, propre);
+            modifiee = true;
         }
     }
 
-    return requete;
+    return modifiee ? parametres.toString() : requete;
 }

@@ -6,7 +6,8 @@
  *  - « Accepter » : matomo.js est chargé (avec `requireConsent`, puis `setConsentGiven`), la page courante est comptée ;
  *  - « Refuser » : `forgetConsentGiven`, cookies effacés, plus aucune page vue, SANS recharger la page ;
  *  - un élément `[data-mesure-gerer]` (pied de page) ou `.mesure-gerer` (menu du back-office) rouvre le bandeau (délégation : survit à Turbo) ;
- *  - le choix est relu avant chaque page vue et à chaque événement `storage` (refus fait dans un autre onglet) ;
+ *  - le choix est relu avant chaque page vue et à chaque événement `storage` : un refus fait dans un autre onglet s'applique
+ *    aussitôt, un accord seulement à la page suivante ;
  *  - une page vue par visite Turbo (`turbo:load`, y compris le premier chargement), jamais deux ;
  *    sans Turbo, une seule page vue au chargement ;
  *  - back-office (/admin) : aucun suivi des liens ni des téléchargements ;
@@ -179,9 +180,16 @@ if (meta !== null) {
         }
     });
 
-    // Choix modifié dans un autre onglet (refus compris) : cet onglet s'aligne aussitôt.
+    // Choix modifié dans un autre onglet : un refus (ou un retrait) s'applique aussitôt ici. Un accord, lui, n'active
+    // pas le suivi tout de suite : il prend effet à la page suivante de cet onglet (jamais de script tiers chargé sans
+    // geste dans l'onglet ; voir visite()). Le bandeau est seulement masqué.
     window.addEventListener('storage', (evenement) => {
-        if (evenement.key === CLE || evenement.key === null) {
+        if (evenement.key !== CLE && evenement.key !== null) {
+            return;
+        }
+        if (choixCourant() === 'accepte') {
+            masquer();
+        } else {
             synchroniser();
         }
     });

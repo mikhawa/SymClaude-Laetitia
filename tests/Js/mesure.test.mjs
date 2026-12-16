@@ -38,7 +38,9 @@ for (const [entree, attendu] of cas) {
 assert.equal(nettoyerReferent('', O), '');
 assert.equal(nettoyerReferent('pas une url', O), '');
 assert.equal(nettoyerReferent(`${O}/mot-de-passe-oublie/reinitialiser/Secret1234`, O), `${O}/mot-de-passe-oublie/reinitialiser/jeton-masque`);
-assert.equal(nettoyerReferent('https://www.google.com/search?q=piano', O), 'https://www.google.com/search?q=piano');
+assert.equal(nettoyerReferent('https://www.google.com/search?q=piano#x', O), 'https://www.google.com/search');
+assert.equal(nettoyerReferent('https://exemple.org/a/b?token=SECRET&x=1', O), 'https://exemple.org/a/b');
+assert.equal(nettoyerReferent('android-app://com.google.android.gm', O), '');
 
 // Titre
 assert.equal(titreAnonymise('Compte client@example.com', `${O}/admin/comptes/id-masque/detail`), 'Administration');
@@ -53,6 +55,10 @@ assert.equal(filtrerRequete('idsite=4&rec=1&link=http%3A%2F%2Fexemple.org%2F'), 
 assert.equal(filtrerRequete('idsite=4&rec=1&download=ftp%3A%2F%2Fx'), 'rec=0');
 assert.equal(filtrerRequete('idsite=4&rec=1&action_name=Accueil&url=https%3A%2F%2Fx%2F'), 'idsite=4&rec=1&action_name=Accueil&url=https%3A%2F%2Fx%2F');
 assert.ok(!filtrerRequete('rec=1&link=mailto:a@b.c').includes('mailto'));
+// La cible est réduite à son origine et son chemin.
+assert.equal(new URLSearchParams(filtrerRequete('idsite=4&rec=1&link=https%3A%2F%2Fexemple.org%2Fp%3Ftoken%3DSECRET%23f&url=x')).get('link'), 'https://exemple.org/p');
+assert.equal(new URLSearchParams(filtrerRequete('idsite=4&rec=1&download=https%3A%2F%2Fx.test%2Fa.pdf%3Fk%3D1')).get('download'), 'https://x.test/a.pdf');
+assert.equal(filtrerRequete('idsite=4&rec=1&link=https%3A%2F%2F'), 'rec=0', 'URL https:// illisible');
 
 // Consentement
 const stockage = () => {
@@ -82,3 +88,39 @@ assert.equal(ecrireChoix(stockage(), 'accepte', t0), true);
 assert.equal(ecrireChoix({ setItem() { throw new Error('quota'); } }, 'accepte', t0), false);
 
 console.log(`OK : ${cas.length} adresses, référent, titre, consentement`);
+
+// ---- Chargement de Matomo : les extensions sont neutralisées AVANT l'insertion de matomo.js (doublure de window/document) ----
+const { chargerMatomo, donnerConsentement, retirerConsentement } = await import('../../assets/mesure/matomo.mjs');
+let instantane = null;
+globalThis.window = { location: { protocol: 'https:', hostname: 'laetitia.cf2m.tech', pathname: '/' } };
+globalThis.document = {
+    cookie: '',
+    head: { appendChild: (balise) => { instantane = { balise, paq: window._paq.map((c) => c[0]) }; } },
+    createElement: () => ({}),
+};
+chargerMatomo('https://matomo.cf2m.tech/', 4, true);
+assert.ok(instantane !== null, 'matomo.js doit être inséré');
+assert.equal(instantane.balise.src, 'https://matomo.cf2m.tech/matomo.js');
+const avant = instantane.paq;
+for (const commande of ['HeatmapSessionRecording::disable', 'FormAnalytics::disableFormAnalytics', 'MediaAnalytics::disableMediaAnalytics', 'requireConsent']) {
+    assert.ok(avant.includes(commande), `${commande} doit être poussée avant le chargement`);
+}
+assert.ok(avant.indexOf('requireConsent') < avant.indexOf('setTrackerUrl'), 'requireConsent avant toute configuration d\'envoi');
+assert.ok(avant.includes('setSecureCookie') && avant.includes('setVisitorCookieTimeout') && avant.includes('enableLinkTracking'));
+assert.ok(!avant.includes('setConsentGiven'), 'pas d\'accord avant l\'appel explicite');
+assert.equal(window._paq.find((c) => c[0] === 'setVisitorCookieTimeout')[1], 15552000);
+donnerConsentement();
+assert.equal(window._paq.at(-1)[0], 'setConsentGiven');
+retirerConsentement();
+const apres = window._paq.map((c) => c[0]);
+assert.ok(apres.indexOf('forgetConsentGiven') < apres.indexOf('deleteCookies'));
+
+// Back-office : aucun suivi des liens ; hors https : pas de cookie secure.
+const matomoAdmin = await import('../../assets/mesure/matomo.mjs?admin');
+globalThis.window = { location: { protocol: 'http:', hostname: 'localhost', pathname: '/admin' } };
+matomoAdmin.chargerMatomo('https://matomo.cf2m.tech/', 4, false);
+const admin = window._paq.map((c) => c[0]);
+assert.ok(!admin.includes('enableLinkTracking'), 'pas de suivi des liens dans /admin');
+assert.ok(!admin.includes('setSecureCookie'));
+assert.ok(admin.indexOf('HeatmapSessionRecording::disable') >= 0);
+console.log('OK : chargement de Matomo (extensions neutralisées avant le script, requireConsent, retrait sans rechargement)');

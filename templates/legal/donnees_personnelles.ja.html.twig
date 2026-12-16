@@ -113,8 +113,8 @@
             {% endif %}
             {% if mesure.estActive %}
             <li>
-                <strong>CF2Mがホストする Matomo</strong>（<code>matomo.cf2m.tech</code>）：アクセス解析ツールで、<strong>同意された場合のみ</strong>使用します。
-                その場合、お客様のブラウザが閲覧中のページの情報を送信します（「アクセス解析」を参照）。お客様のアカウントや注文にはアクセスできません。
+                <strong>Matomo</strong>（<code>matomo.cf2m.tech</code>）：CF2Mがホストし、発行者に代わって運用するアクセス解析ツールで、<strong>同意された場合のみ</strong>使用します。
+                その場合、お客様のブラウザが閲覧中のページの情報を送信します（「アクセス解析」を参照）。
             </li>
             {% endif %}
             <li><strong>サーバー外の暗号化されたストレージサービス</strong>：バックアップ用です。バックアップは送信前に暗号化されます。事業者はまだ決まっていません。</li>
@@ -136,19 +136,25 @@
         </p>
         <ul>
             <li>
-                <strong>送信先：</strong>CF2Mがホストする Matomo（<code>matomo.cf2m.tech</code>）。同意された場合、お客様のブラウザは、閲覧中のページのアドレス
-                （<strong>クエリ文字列、トークン、アカウント・注文・リンクの識別子は送信前に除去または伏せ字にします</strong>）、そのタイトル、直前のページ、日時、IPアドレス、
-                およびブラウザの技術的な特徴（OS、画面サイズ、言語）を送信します。管理画面のページも同じ方法で計測します（アドレスとタイトルは伏せ字）。
+                <strong>送信先：</strong>CF2Mがホストし、発行者に代わって運用する Matomo（<code>matomo.cf2m.tech</code>）。同意された場合、お客様のブラウザは、閲覧中のページのアドレス、そのタイトル、直前のページ、日時、IPアドレス、
+                およびブラウザの技術的な特徴（OS、画面サイズ、言語）を送信します。
+                アドレスは送信前に整えられます。<strong>パラメータとして残るのはページ番号とカタログのカテゴリのみ</strong>で、トークンや識別子（パスワード再設定リンク、アカウント、注文、支払い）は伏せ字に置き換えられます。
+                管理画面のページも同じ方法で計測します（タイトルは汎用のもの）。
             </li>
             <li>
-                <strong>同意前、または同意しない場合：</strong>Matomoへのリクエストは一切送信されず、計測用のCookieも保存されません。
+                <strong>外部リンクとダウンロード：</strong>公開サイトでは、他のサイトへのリンクやダウンロード用ファイルのクリックも計測します（宛先が <code>https://</code> のものに限り、クエリ文字列は除きます）。
+                <strong>メール（<code>mailto:</code>）や電話のリンクは対象外です。</strong>管理画面ではリンクの計測を行いません。
             </li>
             <li>
-                <strong>同意後にのみ保存されるCookie：</strong><code>_pk_id</code>（訪問者識別子、13か月）と <code>_pk_ses</code>（訪問セッション、30分）。
+                <strong>同意前、または同意しない場合：</strong>Matomoへのリクエストは一切送信されず、計測用のCookieも保存されません。すでにある計測用のCookieは削除されます。
+            </li>
+            <li>
+                <strong>同意後にのみ保存されるCookie：</strong><code>_pk_id</code>（訪問者識別子、6か月）、<code>_pk_ses</code>（訪問セッション、30分）、<code>_pk_ref</code>（訪問元、6か月）。
                 お客様の選択は、ブラウザのローカルストレージ（キー <code>consentement_mesure</code>、サーバーには送信されません）に6か月間記憶され、その後あらためておたずねします。
             </li>
             <li>
-                <strong>同意の撤回：</strong>任意のページ下部の「Cookieの設定」をクリックし、「同意しない」を選んでください。計測用のCookieは削除され、計測は停止します。
+                <strong>同意の撤回：</strong>任意のページ下部の「Cookieの設定」（管理画面ではメニューの「Gérer la mesure d'audience」）をクリックし、「同意しない」を選んでください。
+                計測用のCookieは削除され、計測はただちに停止します。開いている他のタブでも同様です。
                 ブラウザの設定でサイトのCookieやストレージを消去することもできます。
             </li>
             <li>
@@ -161,7 +167,7 @@
         {% if mesure.estActive %}
         <p>
             本サイトは、サイトの動作またはお客様がご希望された設定のために<strong>厳密に必要なCookieとストレージ</strong>を使用します（同意は不要です）。
-            <strong>アクセス解析用のCookie</strong>（<code>_pk_id</code>、<code>_pk_ses</code>）は、<strong>同意された場合にのみ</strong>保存します。広告や追跡のためのCookieは設定しません。
+            <strong>アクセス解析用のCookie</strong>（<code>_pk_id</code>、<code>_pk_ses</code>、<code>_pk_ref</code>）は、<strong>同意された場合にのみ</strong>保存します。広告や追跡のためのCookieは設定しません。
         </p>
         {% else %}
         <p>
@@ -213,12 +219,17 @@
                 <tr>
                     <td>Cookie <code>_pk_id</code>（Matomo）</td>
                     <td>アクセス解析のために訪問者を区別します。<strong>同意された後にのみ</strong>保存されます。</td>
-                    <td>13か月</td>
+                    <td>6か月</td>
                 </tr>
                 <tr>
                     <td>Cookie <code>_pk_ses</code>（Matomo）</td>
                     <td>アクセス解析のために現在の訪問を識別します。<strong>同意された後にのみ</strong>保存されます。</td>
                     <td>30分</td>
+                </tr>
+                <tr>
+                    <td>Cookie <code>_pk_ref</code>（Matomo）</td>
+                    <td>アクセス解析のために訪問元（どのサイトから来たか）を記憶します。<strong>同意された後にのみ</strong>保存されます。</td>
+                    <td>6か月</td>
                 </tr>
                 {% endif %}
             </tbody>
