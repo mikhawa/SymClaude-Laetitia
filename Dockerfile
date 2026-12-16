@@ -117,7 +117,8 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 
 COPY docker/php/conf.d/prod.ini /usr/local/etc/php/conf.d/zz-prod.ini
 COPY docker/php/fpm/zz-prod.conf /usr/local/etc/php-fpm.d/zz-prod.conf
-COPY docker/php/entrypoint-prod.sh /usr/local/bin/entrypoint-prod
+# --chmod : le mode du fichier versionné (100644 dans ce dépôt) ne doit pas décider de l'exécutabilité du point d'entrée.
+COPY --chmod=755 docker/php/entrypoint-prod.sh /usr/local/bin/entrypoint-prod
 
 ENV APP_ENV=prod \
     APP_DEBUG=0

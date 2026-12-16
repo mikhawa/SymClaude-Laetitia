@@ -187,6 +187,9 @@ services:
     logging: *journaux
     mem_limit: 128m
     read_only: true
+    # Mailpit garde ses messages dans une base SQLite temporaire de /tmp : tmpfs (donc en mémoire, perdue à l'arrêt).
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
