@@ -207,10 +207,12 @@ final class MesureAudienceTest extends WebTestCase
         $client->request('GET', $url, server: ['HTTP_ACCEPT_LANGUAGE' => $langue]);
         $actif = (string) $client->getResponse()->getContent();
 
-        foreach ([$titre, 'matomo.cf2m.tech', '_pk_id', '_pk_ses', 'consentement_mesure', 'CF2M'] as $attendu) {
+        foreach ([$titre, 'matomo.cf2m.tech', '_pk_id', '_pk_ses', '_pk_ref', 'consentement_mesure', 'CF2M', 'mailto:'] as $attendu) {
             self::assertStringContainsString($attendu, $actif, $attendu);
         }
-        self::assertMatchesRegularExpression('/13\s*(mois|months|か月)/u', $actif);
+        self::assertMatchesRegularExpression('/6\s*(mois|months|か月)/u', $actif);
+        self::assertDoesNotMatchRegularExpression('/13\s*(mois|months|か月)/u', $actif);
+        self::assertDoesNotMatchRegularExpression('/(deux cookies|two cookies|2つのCookie|aucun accès|no access)/u', $actif);
         self::assertMatchesRegularExpression('/30\s*(minutes|分)/u', $actif);
         self::assertStringNotContainsString('aucune bannière de consentement n\'est donc nécessaire', $actif);
         self::assertStringNotContainsString('no consent banner is therefore required', $actif);
@@ -219,7 +221,7 @@ final class MesureAudienceTest extends WebTestCase
         $client = $this->client(false);
         $client->request('GET', $url, server: ['HTTP_ACCEPT_LANGUAGE' => $langue]);
         $inactif = (string) $client->getResponse()->getContent();
-        foreach ([$titre, 'matomo.cf2m.tech', '_pk_id', '_pk_ses', 'consentement_mesure'] as $absent) {
+        foreach ([$titre, 'matomo.cf2m.tech', '_pk_id', '_pk_ses', '_pk_ref', 'consentement_mesure'] as $absent) {
             self::assertStringNotContainsString($absent, $inactif, $absent);
         }
         self::assertMatchesRegularExpression('/aucune bannière de consentement|no consent banner|同意バナーは必要ありません/u', $inactif);

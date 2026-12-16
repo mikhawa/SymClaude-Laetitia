@@ -122,8 +122,8 @@
             {% endif %}
             {% if mesure.estActive %}
             <li>
-                <strong>Matomo, hosted by CF2M</strong> (<code>matomo.cf2m.tech</code>), an audience measurement tool, <strong>only if you have accepted it</strong>:
-                your browser then sends it the pages you view (see “Audience measurement”). It has no access to your account or your orders;
+                <strong>Matomo</strong> (<code>matomo.cf2m.tech</code>), an audience measurement tool hosted by CF2M, which runs it on the publisher's behalf,
+                <strong>only if you have accepted it</strong>: your browser then sends it the pages you view (see “Audience measurement”);
             </li>
             {% endif %}
             <li><strong>an encrypted storage service outside the server</strong> for backups: backups are encrypted before being sent there; provider not yet chosen.</li>
@@ -150,20 +150,29 @@
         </p>
         <ul>
             <li>
-                <strong>Recipient:</strong> Matomo, hosted by CF2M (<code>matomo.cf2m.tech</code>). If you accept, your browser sends it
-                the address of the page you view (<strong>without the query string and without any token or account, order or link identifier</strong>, which are masked before sending),
-                its title, the previous page, the date and time, your IP address, and technical characteristics of your browser (system, screen size, language).
-                Back-office pages are counted in the same way (addresses and titles masked).
+                <strong>Recipient:</strong> Matomo, hosted by CF2M (<code>matomo.cf2m.tech</code>), which runs it on the publisher's behalf.
+                If you accept, your browser sends it the address of the page you view, its title, the previous page, the date and time, your IP address,
+                and technical characteristics of your browser (system, screen size, language).
+                The address is cleaned before sending: <strong>only the page number and the catalogue category are kept</strong> as parameters,
+                and tokens and identifiers (password reset link, account, order, payment) are replaced by a placeholder.
+                Back-office pages are counted in the same way, with a generic title.
             </li>
             <li>
-                <strong>Before you consent, or if you decline:</strong> no request is sent to Matomo and no measurement cookie is set.
+                <strong>Outbound links and downloads:</strong> on the public site, clicks on a link to another site or on a downloadable file are also counted
+                (destination address in <code>https://</code> only, without query string). <strong>Email (<code>mailto:</code>) and telephone links are excluded.</strong>
+                The back-office sends no link tracking.
             </li>
             <li>
-                <strong>Cookies set only after you consent:</strong> <code>_pk_id</code> (visitor identifier, 13 months) and <code>_pk_ses</code> (visit session, 30 minutes).
-                Your choice is remembered in your browser's local storage (key <code>consentement_mesure</code>, never sent to the server) for 6 months, after which you are asked again.
+                <strong>Before you consent, or if you decline:</strong> no request is sent to Matomo, no measurement cookie is set, and any measurement cookies already present are deleted.
             </li>
             <li>
-                <strong>Withdrawing your consent:</strong> click “Manage cookies” at the bottom of any page, then “Decline”: the measurement cookies are deleted and tracking stops.
+                <strong>Cookies set only after you consent:</strong> <code>_pk_id</code> (visitor identifier, 6 months), <code>_pk_ses</code> (visit session, 30 minutes)
+                and <code>_pk_ref</code> (origin of the visit, 6 months). Your choice is remembered in your browser's local storage
+                (key <code>consentement_mesure</code>, never sent to the server) for 6 months, after which you are asked again.
+            </li>
+            <li>
+                <strong>Withdrawing your consent:</strong> click “Manage cookies” at the bottom of any page (or “Gérer la mesure d'audience” in the back-office menu), then “Decline”:
+                the measurement cookies are deleted and tracking stops immediately, including in your other open tabs.
                 You can also clear the site's cookies and storage in your browser settings.
             </li>
             <li>
@@ -176,7 +185,7 @@
         {% if mesure.estActive %}
         <p>
             The site uses cookies and storage that are <strong>strictly necessary</strong> for its operation or for a setting you have requested,
-            which do not require your consent. The <strong>audience measurement cookies</strong> (<code>_pk_id</code>, <code>_pk_ses</code>) are set
+            which do not require your consent. The <strong>audience measurement cookies</strong> (<code>_pk_id</code>, <code>_pk_ses</code>, <code>_pk_ref</code>) are set
             <strong>only with your consent</strong>. No advertising or tracking cookie is set.
         </p>
         {% else %}
@@ -230,12 +239,17 @@
                 <tr>
                     <td><code>_pk_id</code> cookie (Matomo)</td>
                     <td>Tell visitors apart for audience measurement. Set <strong>only after you consent</strong>.</td>
-                    <td>13 months</td>
+                    <td>6 months</td>
                 </tr>
                 <tr>
                     <td><code>_pk_ses</code> cookie (Matomo)</td>
                     <td>Identify the current visit for audience measurement. Set <strong>only after you consent</strong>.</td>
                     <td>30 minutes</td>
+                </tr>
+                <tr>
+                    <td><code>_pk_ref</code> cookie (Matomo)</td>
+                    <td>Remember the origin of the visit (the site you came from) for audience measurement. Set <strong>only after you consent</strong>.</td>
+                    <td>6 months</td>
                 </tr>
                 {% endif %}
             </tbody>
