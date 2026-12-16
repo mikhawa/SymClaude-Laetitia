@@ -1,0 +1,14 @@
+{# Bandeau de consentement à la mesure d'audience (non modal, en bas de page). Affiché par assets/mesure/demarrage.js
+   seulement si aucun choix valide n'est mémorisé. `data-turbo-permanent` : il survit aux visites Turbo, sans clignoter.
+   Les deux boutons ont le même poids visuel. Inclus par base.html.twig et, pour le back-office, par ContenuMesureAdmin. #}
+<section id="mesure-bandeau" class="mesure-bandeau" role="region" aria-labelledby="mesure-bandeau-titre" tabindex="-1" data-turbo-permanent hidden>
+    <h2 id="mesure-bandeau-titre" class="mesure-bandeau__titre">{{ 'mesure.titre'|trans }}</h2>
+    <p class="mesure-bandeau__texte">
+        {{ 'mesure.texte'|trans }}
+        <a href="{{ path('app_donnees_personnelles') }}">{{ 'mesure.en_savoir_plus'|trans }}</a>
+    </p>
+    <div class="mesure-bandeau__actions">
+        <button type="button" class="mesure-bandeau__bouton" data-mesure-choix="accepte">{{ 'mesure.accepter'|trans }}</button>
+        <button type="button" class="mesure-bandeau__bouton" data-mesure-choix="refuse">{{ 'mesure.refuser'|trans }}</button>
+    </div>
+</section>
