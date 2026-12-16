@@ -55,7 +55,7 @@ En `WSL` sous Windows 11, utilisation d'images Docker
 - **Gestion des Images :** `VichUploaderBundle` + `LiipImagineBundle` pour la génération de miniatures, stockées dans `public/uploads/products/`.
 - **Back-office :** `EasyAdminBundle` 5.
 
-**Environnements** : dev (Docker local) ; préproduction publique sur VPS, préparée mais pas encore déployée (serveur et domaine à venir, [ADR 0009](docs/architecture/decisions/0009-preproduction-sur-vps.md)) ; la production se fera dans un second temps. La CI GitHub Actions contrôle chaque push et chaque pull request vers `main`, et publie l'image de production sur `main`.
+**Environnements** : dev (Docker local) ; préproduction publique sur le serveur Dokploy du CF2M (Traefik, [guide](docs/devops/dokploy-preprod.md)), fichiers prêts, déploiement à faire ; un VPS dédié reste possible ([ADR 0009](docs/architecture/decisions/0009-preproduction-sur-vps.md), [vps-preprod.md](docs/devops/vps-preprod.md)) ; la production se fera dans un second temps. La CI GitHub Actions contrôle chaque push et chaque pull request vers `main`, et publie l'image de production sur `main`.
 
 **Accès de développement** (données de démo, `docker compose exec php php bin/console doctrine:fixtures:load -n`) :
 
@@ -93,5 +93,5 @@ Détails : [architecture](docs/architecture/overview.md) (§6.6 back-office, §6
   ```
 - Ajouter une langue : `framework.enabled_locales` (`config/packages/translation.yaml`), `App\Enum\Langue`, les préfixes de `config/routes.yaml` et de `config/routes/ux_live_component.yaml`, les expressions de `access_control` (`config/packages/security.yaml`), les catalogues `translations/` (clés identiques), un gabarit légal par langue (`templates/legal/*.{fr,en,ja}.html.twig`), les colonnes de traduction du contenu et la mise à jour de `tests/Architecture/RegleLangueTest.php`. Les tests `TraductionsCompletesTest` et `AucunTexteEnDurTest` signalent les oublis.
 
-**Déploiement** (préproduction, [guide pas à pas](docs/devops/vps-preprod.md)) : image de production construite et publiée par GitHub Actions, déploiement manuel par `scripts/deployer.sh <sha>`, sauvegardes chiffrées (`scripts/sauvegarder.sh`), limites de la démonstration (bandeau, quota de 3 exemplaires par 24 h, non-indexation). Intégration continue : [github-actions.md](docs/devops/github-actions.md).
+**Déploiement** (préproduction : [guide Dokploy](docs/devops/dokploy-preprod.md) ; [guide VPS](docs/devops/vps-preprod.md)) : image de production construite et publiée par GitHub Actions, déploiement manuel par `scripts/deployer.sh <sha>`, sauvegardes chiffrées (`scripts/sauvegarder.sh`), limites de la démonstration (bandeau, quota de 3 exemplaires par 24 h, non-indexation). Intégration continue : [github-actions.md](docs/devops/github-actions.md).
 

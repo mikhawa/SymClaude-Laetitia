@@ -26,7 +26,7 @@ refuser() {
 
 verifier_non_vide() {
     eval "valeur=\${$1:-}"
-    [ -n "$valeur" ] || refuser "$1 est vide ou absente (secrets.env incomplet)."
+    [ -n "$valeur" ] || refuser "$1 est vide ou absente (secrets.env ou onglet Environment de Dokploy incomplet)."
 }
 
 # $1 = variable, $2 = fragment interdit (valeur de développement)
@@ -38,7 +38,7 @@ verifier_absent() {
 }
 
 # Ne s'applique qu'aux commandes de l'application ; « sh », « tar »... lancés par les scripts d'exploitation
-# (sauvegarde) passent aussi par ici et ont droit au même contrôle : un secrets.env invalide bloque tout.
+# (sauvegarde) passent aussi par ici et ont droit au même contrôle : une configuration invalide (secrets.env ou Environment de Dokploy) bloque tout.
 [ "${APP_ENV:-}" = "prod" ] || refuser "APP_ENV vaut « ${APP_ENV:-} » (attendu : prod)."
 [ "${APP_DEBUG:-}" = "0" ] || refuser "APP_DEBUG vaut « ${APP_DEBUG:-} » (attendu : 0)."
 
@@ -77,11 +77,11 @@ case "${PAYMENT_GATEWAY:-fake}" in
     stripe)
         case "${STRIPE_SECRET_KEY:-}" in
             sk_test_?*|rk_test_?*) ;;
-            *) refuser "PAYMENT_GATEWAY=stripe exige STRIPE_SECRET_KEY de test (sk_test_… ou rk_test_…) dans secrets.env." ;;
+            *) refuser "PAYMENT_GATEWAY=stripe exige STRIPE_SECRET_KEY de test (sk_test_… ou rk_test_…) dans secrets.env ou l'Environment de Dokploy." ;;
         esac
         case "${STRIPE_WEBHOOK_SECRET:-}" in
             whsec_?*) ;;
-            *) refuser "PAYMENT_GATEWAY=stripe exige STRIPE_WEBHOOK_SECRET (whsec_…) dans secrets.env." ;;
+            *) refuser "PAYMENT_GATEWAY=stripe exige STRIPE_WEBHOOK_SECRET (whsec_…) dans secrets.env ou l'Environment de Dokploy." ;;
         esac
         ;;
     *) refuser "PAYMENT_GATEWAY doit valoir « fake » ou « stripe »." ;;

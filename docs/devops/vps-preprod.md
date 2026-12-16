@@ -2,9 +2,18 @@
 
 [Retour à l'accueil](../../README.md)
 
-Guide d'installation, de déploiement et d'exploitation de la préproduction publique (démonstrateur, paiement simulé). Décision : [ADR 0009](../architecture/decisions/0009-preproduction-sur-vps.md). Les fichiers décrits ici sont dans le dépôt ; **le serveur n'existe pas encore** : ce guide se suit le jour où le VPS et le nom de domaine sont disponibles.
+Guide d'installation, de déploiement et d'exploitation de la préproduction publique (démonstrateur, paiement simulé). Décision : [ADR 0009](../architecture/decisions/0009-preproduction-sur-vps.md). Les fichiers décrits ici sont dans le dépôt ; **le VPS dédié n'existe pas encore** : ce guide se suit le jour où le VPS et le nom de domaine sont disponibles.
 
 > **Qui lance quoi.** Claude ne se connecte jamais au serveur. Toutes les commandes de ce guide sont lancées par l'exploitante, sur le serveur (SSH) ou sur son poste. Les valeurs entre chevrons (`<domaine>`, `<sha>`, `<propriétaire>/<dépôt>`…) sont à remplacer ; ne jamais committer de valeur réelle.
+
+## Deux variantes de préproduction
+
+| Variante | Serveur | Fichiers | Guide |
+|----------|---------|----------|-------|
+| **A. VPS dédié** (ce document) | VPS commandé, nginx publie 80 et 443, TLS par certbot | `compose.prod.yaml`, `scripts/` (`deployer.sh`, `sauvegarder.sh`), restic | ce document |
+| **B. Dokploy (serveur de formation CF2M)** | Serveur partagé, Traefik termine le TLS (Let's Encrypt) | `compose.dokploy.yaml`, `docker/nginx/prod-proxy/`, `dokploy.env.exemple` | [dokploy-preprod.md](dokploy-preprod.md) |
+
+La variante B n'utilise ni `scripts/deployer.sh` ni restic : ses sauvegardes sont les Volume Backups de Dokploy, et ses tâches planifiées sont les Schedules de Dokploy. Les paragraphes de ce document sur les scripts, le certificat certbot et la crontab ne s'appliquent pas à la variante B. Les deux variantes partagent les images construites par la CI et les règles de l'application (ADR 0009). La variable `SAUVEGARDES` (`restic` par défaut) n'est fixée à `dokploy` que par `compose.dokploy.yaml` (voir [dokploy-preprod.md](dokploy-preprod.md) § 4).
 
 ## Sommaire
 

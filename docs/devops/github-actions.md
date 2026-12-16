@@ -19,7 +19,7 @@ Un nouveau push sur la même référence annule l'exécution en cours (`concurre
 | 3 | Lints | `lint:container`, `lint:twig templates/`, `lint:yaml config/ translations/`, `lint:translations`, puis `debug:translation en` et `debug:translation ja --only-missing` pour les domaines `messages` et `emails` (échec si une clé manque) |
 | 4 | Analyse statique | `cache:warmup --env=dev` puis `composer phpstan` |
 | 5 | Style | `composer cs` (simple vérification, rien n'est modifié) |
-| 6 | Valider les fichiers Compose | `docker compose config -q` et `docker compose --profile stripe config -q` (dev) ; `compose.prod.yaml` avec `PAYMENT_GATEWAY` à `fake`, puis à `stripe`, sur des copies des modèles `secrets.env.exemple` et `secrets-db.env.exemple` placées dans l'espace du runner (aucun secret) |
+| 6 | Valider les fichiers Compose | `docker compose config -q` et `docker compose --profile stripe config -q` (dev) ; `compose.prod.yaml` avec `PAYMENT_GATEWAY` à `fake`, puis à `stripe`, sur des copies des modèles `secrets.env.exemple` et `secrets-db.env.exemple` placées dans l'espace du runner (aucun secret) ; `compose.dokploy.yaml` (préproduction Dokploy) avec les mêmes deux valeurs de `PAYMENT_GATEWAY`, les variables obligatoires étant fournies par l'environnement du job (valeurs factices) ; puis `sh scripts/tester-entrypoint-prod.sh` (cas acceptés et refusés du garde-fou de `docker/php/entrypoint-prod.sh` sur `MAILER_DSN` et `MAILER_CAPTURE`) |
 | 7 | Audit des paquets JavaScript | `importmap:audit --format=json`, avec jeton et nouvelles tentatives (voir ci-dessous) |
 | 8 | Migrations sur base vierge | `doctrine:database:create`, `doctrine:migrations:migrate -n`, `doctrine:schema:validate` (env `test`) |
 | 9 | Tests avec couverture | `bin/phpunit --coverage-text --coverage-clover var/coverage/clover.xml` |
@@ -62,9 +62,10 @@ Si l'étape échoue avec « indisponible » après 3 essais, relancer l'exécuti
 - **`image`** (push sur `main`, après `ci`) : construit et publie `php-<sha>` et `nginx-<sha>` sur GHCR, avec attestation de provenance (vérifiable sur le serveur : `DEPLOYER_VERIFIER_ATTESTATION=1 scripts/deployer.sh <sha>`).
   - Un seul paquet GHCR (`ghcr.io/<propriétaire>/<dépôt>`, en minuscules) porte les deux étiquettes. Le serveur déploie par digest (`scripts/deployer.sh`).
   - Droits d'écriture (`packages: write`, `attestations: write`, `id-token: write`) accordés **à ce job seulement**, et seulement sur `main`.
-  - Le paquet doit être **public** pour que le serveur le télécharge sans jeton (paramètres du paquet sur GitHub, voir [vps-preprod.md](vps-preprod.md) § 6.1). Aucun secret de production n'entre dans GitHub.
+  - Le paquet doit être **public** pour que le serveur le télécharge sans jeton (paramètres du paquet sur GitHub, voir [vps-preprod.md](vps-preprod.md) § 6.1) : c'est aussi ce que fait Dokploy, qui télécharge sans jeton (variante B, [dokploy-preprod.md](dokploy-preprod.md)). Aucun secret de production n'entre dans GitHub.
   - Les actions de `docker/*` et `actions/attest-build-provenance` sont épinglées par SHA comme les autres (tableau ci-dessous, à mettre à jour avec Dependabot).
 - Déploiement : aucune étape de la CI ne se connecte au serveur (ADR 0009 § 4) ; le déploiement est lancé à la main par l'exploitante.
+- Les cibles `prod` et `nginx-prod` servent aux deux variantes : `scripts/deployer.sh` (VPS) et Dokploy (`compose.dokploy.yaml`, qui choisit `IMAGE_TAG`). Dokploy ne reconstruit rien : il télécharge les images publiées par le job `image`.
 - **BuildKit épinglé** : `setup-buildx` reçoit `driver-opts: image=moby/buildkit:v0.35.1@sha256:…` (sinon il utilise `latest`). Mise à jour : `docker buildx imagetools inspect moby/buildkit:<version>` puis remplacer la version et le digest dans les deux jobs.
 
 ## Lire la couverture

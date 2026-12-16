@@ -38,6 +38,8 @@ x-env-base: &env-base
   TRUSTED_PROXIES: ""
   # Emails capturés par Mailpit : exception étroite du garde-fou (n'autorise que smtp://mailpit:1025).
   MAILER_CAPTURE: "1"
+  # Fait affiché par les pages légales (sauvegardes par les Volume Backups de Dokploy).
+  SAUVEGARDES: dokploy
   MAILER_DSN: smtp://mailpit:1025
 
 # Durcissement commun aux conteneurs PHP (FPM, worker, migrations).
@@ -179,9 +181,9 @@ services:
     cap_drop: [ALL]
     cap_add: [CHOWN, SETGID, SETUID, DAC_OVERRIDE, FOWNER]
 
-  # Capture des emails (jamais d'envoi réel). AUCUN lien avec Traefik : le SMTP (1025) n'est joignable que depuis le réseau
-  # interne « courrier » (php, worker) ; l'interface web (8025) que depuis « courrier_ui » (nginx), qui la publie sur un
-  # sous-domaine dédié (MAILPIT_DOMAINE, origine distincte de la boutique). Authentification : MP_UI_AUTH, SECRET DE NIVEAU
+  # Capture des emails (jamais d'envoi réel). AUCUN lien avec Traefik : le SMTP (1025) est destiné au réseau interne
+  # « courrier » (php, worker), mais reste aussi joignable depuis nginx par « courrier_ui » (risque accepté, ADR 0014) ;
+  # l'interface web (8025) n'est publiée que par nginx (« courrier_ui »), sur un sous-domaine dédié (MAILPIT_DOMAINE, origine distincte de la boutique). Authentification : MP_UI_AUTH, SECRET DE NIVEAU
   # ADMINISTRATEUR (on y lit les liens de réinitialisation de mot de passe de n'importe quel compte). Messages en MÉMOIRE
   # seulement (données personnelles de démonstration) : perdus au redémarrage, 500 au plus.
   mailpit:

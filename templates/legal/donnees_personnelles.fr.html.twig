@@ -26,7 +26,7 @@
             <tbody>
                 <tr>
                     <td>Adresse email et mot de passe (conservé uniquement sous forme d'empreinte, jamais en clair), date de création du compte, état de confirmation de l'adresse, rôle</td>
-                    <td>Créer et gérer votre compte, vous connecter, vous envoyer le lien de confirmation et, à votre demande, de réinitialisation du mot de passe</td>
+                    <td>Créer et gérer votre compte, vous connecter, {% if emails_captures %}produire le lien de confirmation et, à votre demande, de réinitialisation du mot de passe (ces liens ne vous sont pas envoyés : voir « Destinataires et sous-traitants »){% else %}vous envoyer le lien de confirmation et, à votre demande, de réinitialisation du mot de passe{% endif %}</td>
                     <td>Exécution de la fonctionnalité que vous demandez en vous inscrivant (art. 6.1.b RGPD) ; sécurité du site (intérêt légitime, art. 6.1.f)</td>
                 </tr>
                 <tr>
@@ -71,7 +71,7 @@
         <ul>
             <li><strong>Compte dont l'adresse n'a jamais été confirmée :</strong> supprimé automatiquement au bout de 7 jours (sauf s'il a passé une commande).</li>
             <li><strong>Compte confirmé et commandes :</strong> conservés tant que le compte existe, c'est-à-dire tant que vous n'en demandez pas la suppression (voir « Vos droits »). Le site étant une démonstration, il peut aussi être remis à zéro à tout moment.</li>
-            <li><strong>Commandes non payées :</strong> annulées automatiquement au bout de 24 heures (un email vous en informe).</li>
+            <li><strong>Commandes non payées :</strong> annulées automatiquement au bout de 24 heures{% if not emails_captures %} (un email vous en informe){% endif %}.</li>
             <li><strong>Emails dont l'envoi a échoué :</strong> conservés au plus 30 jours (ils contiennent l'adresse du destinataire et le texte du message), puis supprimés automatiquement.</li>
             <li><strong>Lien de confirmation de l'adresse :</strong> lien signé, non enregistré en base, à durée de validité limitée.</li>
             <li><strong>Demande de réinitialisation du mot de passe :</strong> lien valable 1 heure, enregistré sous forme d'empreinte, supprimé après utilisation.</li>
@@ -80,7 +80,11 @@
             {% if usage_stripe.estConcerne %}
             <li><strong>Identifiants Stripe :</strong> l'identifiant du paiement (<code>pi_…</code>) et celui du remboursement (<code>re_…</code>) sont conservés avec la commande, donc aussi longtemps que votre compte. Les identifiants du paiement (<code>pi_…</code>), de l'événement (<code>evt_…</code>) et du remboursement (<code>re_…</code>) apparaissent aussi dans les journaux techniques du site, avec l'identifiant de la commande mais sans les montants, et jamais votre adresse email, votre nom ou des données de carte ; ils sont conservés dans les mêmes conditions que les autres journaux. Les montants figurent seulement dans les messages de webhook en attente ou en échec, purgés au bout de 30 jours. Stripe conserve de son côté les données qu'il traite selon sa propre politique.</li>
             {% endif %}
+            {% if sauvegardes == 'dokploy' %}
+            <li><strong>Sauvegardes :</strong> la base de données (qui contient les comptes et les commandes) et les images des produits sont sauvegardées chaque nuit, chiffrées, et envoyées hors du serveur ; 7 sauvegardes sont conservées. Une donnée effacée de la base disparaît donc des sauvegardes au plus tard après 7 jours.</li>
+            {% else %}
             <li><strong>Sauvegardes :</strong> la base de données (qui contient les comptes et les commandes) est sauvegardée chaque nuit ; les copies locales sont gardées 7 jours, et la copie chiffrée envoyée hors du serveur conserve 7 sauvegardes quotidiennes et 4 hebdomadaires. Une donnée effacée de la base disparaît donc des sauvegardes au plus tard après cette période.</li>
+            {% endif %}
         </ul>
 
         <h2>Destinataires et sous-traitants</h2>
@@ -94,7 +98,11 @@
                     en cours de sélection (préproduction non encore en ligne)
                 {% endif %} ;
             </li>
+            {% if emails_captures %}
+            <li><strong>aucun fournisseur d'envoi d'emails</strong> : les emails du site (confirmation d'adresse, mot de passe oublié, commandes) ne sont ni transmis à un fournisseur ni délivrés. Ils sont retenus sur le serveur, dans une boîte de test accessible seulement à l'administratrice, avec l'adresse du destinataire et le contenu du message ; ils sont gardés en mémoire, effacés au redémarrage du service et limités aux 500 derniers. Votre adresse email est donc confirmée à la main par l'administratrice, et un compte non confirmé est supprimé au bout de 7 jours ;</li>
+            {% else %}
             <li><strong>un fournisseur d'envoi d'emails</strong>, qui transmet les emails du site (confirmation d'adresse, mot de passe oublié, confirmation de commande de démonstration) : il reçoit votre adresse email et le contenu du message ; fournisseur non encore choisi ;</li>
+            {% endif %}
             {% if usage_stripe.estConcerne %}
             <li>
                 <strong>Stripe Payments Europe Limited</strong> (Irlande), prestataire de paiement, lorsque vous payez ou avez payé par Stripe
