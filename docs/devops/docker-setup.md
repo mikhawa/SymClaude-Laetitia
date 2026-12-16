@@ -136,6 +136,21 @@ Vérifier ses UID/GID WSL avec `id -u` et `id -g`. S'ils diffèrent de 1000, les
 
 Ces variables d'environnement ont priorité sur le `.env` de Symfony.
 
+### Mesure d'audience (Matomo) : inactive en développement
+
+`compose.yaml` ne transmet aucune variable Matomo. `.env` les fixe vides (`MATOMO_URL=`, `MATOMO_SITE_ID=`) : aucun suivi, aucun bandeau, aucune origine ajoutée à la CSP. C'est le comportement attendu en dev et en test.
+
+Pour tester le bandeau en local, poser les deux variables dans `.env.local` (non versionné ; Symfony le lit dans le conteneur `php`, sans `--env-file`) :
+
+```dotenv
+MATOMO_URL=https://matomo.cf2m.tech/
+MATOMO_SITE_ID=<identifiant de site de test>
+```
+
+Recharger la page ; au besoin, `docker compose exec php php bin/console cache:clear`.
+
+> **Attention.** Les visites locales seraient comptées dans Matomo. Avec le site n° 4 (préproduction), elles polluent les statistiques réelles : n'utiliser qu'un identifiant de **test** fourni par le CF2M. Retirer les deux lignes de `.env.local` une fois le test terminé. Le réglage et les contrôles de la préproduction : [dokploy-preprod.md](dokploy-preprod.md) § 5.
+
 ### Utilisateur du conteneur `php`
 
 L'étape `dev` du `Dockerfile` crée l'utilisateur `app` (UID/GID issus de `HOST_UID` / `HOST_GID`) et configure php-fpm pour s'exécuter sous cet utilisateur. Les commandes `docker compose exec php ...` s'exécutent donc sous `app`.

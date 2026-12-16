@@ -39,3 +39,8 @@
 }
 .mesure-bandeau__bouton:hover { background: var(--surface-2, light-dark(#ecebe7, #222226)); }
 .mesure-bandeau__bouton:focus-visible { outline: 2px solid var(--accent, light-dark(#7a1f2b, #d4b26a)); outline-offset: 2px; }
+
+/* Le bandeau (fixe) ne doit pas recouvrir le pied de page : tant qu'il est visible, le bas de la page lui laisse sa hauteur.
+   `--mesure-bandeau-hauteur` est posée par assets/mesure/demarrage.js (hauteur mesurée + marge) ; repli sûr pour mobile
+   (bandeau sur plusieurs lignes) tant qu'elle n'est pas posée. */
+body:has(.mesure-bandeau:not([hidden])) { padding-bottom: var(--mesure-bandeau-hauteur, 14rem); }

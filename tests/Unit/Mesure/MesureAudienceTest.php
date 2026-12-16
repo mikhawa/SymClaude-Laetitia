@@ -11,6 +11,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
+use Symfony\Component\HttpKernel\HttpKernelInterface;
 
 #[CoversClass(MesureAudience::class)]
 #[CoversClass(PolitiqueMesureSubscriber::class)]
@@ -20,7 +24,7 @@ final class MesureAudienceTest extends TestCase
     public function sansConfigurationLeSuiviEstInactifEtSilencieux(): void
     {
         $journal = $this->createMock(LoggerInterface::class);
-        $journal->expects(self::never())->method('warning');
+        $journal->expects(self::never())->method('error');
 
         $mesure = new MesureAudience('', '', $journal);
 
@@ -64,6 +68,9 @@ final class MesureAudienceTest extends TestCase
         yield 'identifiant nul' => ['https://matomo.cf2m.tech/', '0'];
         yield 'identifiant négatif' => ['https://matomo.cf2m.tech/', '-4'];
         yield 'identifiant seul' => ['', '4'];
+        yield 'port hors limite' => ['https://matomo.cf2m.tech:99999/', '4'];
+        yield 'port nul' => ['https://matomo.cf2m.tech:0/', '4'];
+        yield 'port 65536' => ['https://matomo.cf2m.tech:65536/', '4'];
     }
 
     #[Test]
@@ -71,12 +78,61 @@ final class MesureAudienceTest extends TestCase
     public function uneValeurInvalideDesactiveLeSuiviEtJournaliseUnAvertissement(string $url, string $identifiant): void
     {
         $journal = $this->createMock(LoggerInterface::class);
-        $journal->expects(self::once())->method('warning');
+        $journal->expects(self::once())->method('error');
 
         $mesure = new MesureAudience($url, $identifiant, $journal);
 
         self::assertFalse($mesure->estActive());
         self::assertSame('', $mesure->url());
+    }
+
+    #[Test]
+    public function lePort65535EstAccepte(): void
+    {
+        $mesure = new MesureAudience('https://matomo.cf2m.tech:65535/', '4', $this->createStub(LoggerInterface::class));
+
+        self::assertTrue($mesure->estActive());
+        self::assertSame('https://matomo.cf2m.tech:65535', $mesure->origine());
+    }
+
+    #[Test]
+    public function lAvertissementEstJournaliseUneSeuleFoisParConfigurationEtParProcessus(): void
+    {
+        $journal = $this->createMock(LoggerInterface::class);
+        $journal->expects(self::once())->method('error');
+
+        new MesureAudience('https://une-valeur-unique.example', '7', $journal);
+        new MesureAudience('https://une-valeur-unique.example', '7', $journal);
+    }
+
+    #[Test]
+    public function lesDeuxEnTetesDeLaPolitiqueSontReecritsEtLeModeRapportAussi(): void
+    {
+        $sujet = new PolitiqueMesureSubscriber(new MesureAudience('https://matomo.cf2m.tech/', '4', $this->createStub(LoggerInterface::class)));
+        $reponse = new Response();
+        $reponse->headers->set('Content-Security-Policy', ["default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self'", "script-src 'self' 'nonce-a'; img-src data:"]);
+        $reponse->headers->set('Content-Security-Policy-Report-Only', ["script-src 'self'; connect-src 'self'"]);
+
+        $sujet->onResponse(new ResponseEvent($this->createStub(HttpKernelInterface::class), new Request(), HttpKernelInterface::MAIN_REQUEST, $reponse));
+
+        $enforce = $reponse->headers->all('content-security-policy');
+        self::assertCount(2, $enforce);
+        self::assertSame("default-src 'none'; script-src 'self' https://matomo.cf2m.tech; connect-src 'self' https://matomo.cf2m.tech; img-src 'self' https://matomo.cf2m.tech", $enforce[0]);
+        self::assertSame("script-src 'self' 'nonce-a' https://matomo.cf2m.tech; img-src data: https://matomo.cf2m.tech", $enforce[1]);
+        $rapport = $reponse->headers->all('content-security-policy-report-only');
+        self::assertSame(["script-src 'self' https://matomo.cf2m.tech; connect-src 'self' https://matomo.cf2m.tech"], $rapport);
+    }
+
+    #[Test]
+    public function sansSuiviActifLesEnTetesNeSontPasTouches(): void
+    {
+        $sujet = new PolitiqueMesureSubscriber(new MesureAudience('', '', $this->createStub(LoggerInterface::class)));
+        $reponse = new Response();
+        $reponse->headers->set('Content-Security-Policy', "script-src 'self'");
+
+        $sujet->onResponse(new ResponseEvent($this->createStub(HttpKernelInterface::class), new Request(), HttpKernelInterface::MAIN_REQUEST, $reponse));
+
+        self::assertSame(["script-src 'self'"], $reponse->headers->all('content-security-policy'));
     }
 
     #[Test]

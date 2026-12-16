@@ -3,7 +3,7 @@
 [Retour à l'accueil](../../../README.md)
 
 - **Date :** 2026-12-04
-- **Statut :** acceptée le 2026-12-04 par l'utilisatrice (telle que proposée, § 10)
+- **Statut :** acceptée le 2026-12-04 par l'utilisatrice (telle que proposée, § 10), amendée le 2026-12-16 (amendement 1, ADR 0015)
 - **Auteur :** agent `architecte`
 - **Liens :** ADR 0007 (back-office EasyAdmin) ; audit de l'étape 7 (M2 : CSP complète et HSTS) ; audit de sécurité de l'étape 12 ; `PLAN.md` étapes 12 et 13 ; `docker/nginx/security-headers.conf`
 
@@ -174,3 +174,9 @@ Utile même dans un bac à sable : sans rapport, le mode Report-Only ne laisse d
 2. Route de collecte `/csp-rapport` (journal seulement, limitée) — recommandé ; alternative : console du navigateur uniquement.
 3. Repli `style-src-attr 'unsafe-inline'` global à l'étape 13 si les rapports montrent des blocages non cosmétiques dans le back-office — recommandé, plutôt qu'une surcharge des gabarits d'EasyAdmin.
 4. Fichier `public/js/theme-init.js` pour le script anti-flash — recommandé.
+
+## Amendements
+
+### Amendement 1 — Origine Matomo ajoutée dynamiquement (2026-12-16, ADR 0015)
+
+- Quand la mesure d'audience est active (préproduction Dokploy, `MATOMO_URL` et `MATOMO_SITE_ID` valides), l'écouteur `App\Mesure\PolitiqueMesureSubscriber` (`kernel.response`, priorité -10, après nelmio) ajoute **la seule origine Matomo** à `script-src`, `connect-src` et `img-src`, dans l'en-tête bloquant comme dans le Report-Only. Suivi inactif : la politique de la présente ADR est inchangée. Toujours aucun script en ligne (configuration par balise meta, module AssetMapper). Détails, validation de l'origine et risque accepté M1 : **ADR 0015**.

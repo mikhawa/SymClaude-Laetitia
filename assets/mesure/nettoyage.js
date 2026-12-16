@@ -107,3 +107,23 @@ export function nettoyerReferent(referent, origineSite) {
 export function titreAnonymise(titre, urlNettoyee) {
     return new URL(urlNettoyee).pathname.split('/')[1] === 'admin' ? 'Administration' : titre;
 }
+
+/**
+ * Filtre des requêtes envoyées à Matomo (`setCustomRequestProcessing`). Le suivi des liens enverrait sinon la cible
+ * telle quelle, y compris une adresse email (`mailto:`) ou un numéro (`tel:`). Une requête dont le paramètre `link` ou
+ * `download` ne commence pas par https:// est neutralisée en entier (`rec=0` : Matomo ne l'enregistre pas). Retirer
+ * seulement le paramètre la transformerait en page vue de la page courante, ce qui fausserait les statistiques.
+ *
+ * @param {string} requete chaîne de requête (« idsite=4&rec=1&link=… »)
+ * @returns {string}
+ */
+export function filtrerRequete(requete) {
+    const parametres = new URLSearchParams(requete);
+    for (const nom of ['link', 'download']) {
+        if (parametres.has(nom) && !parametres.get(nom).startsWith('https://')) {
+            return 'rec=0';
+        }
+    }
+
+    return requete;
+}

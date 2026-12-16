@@ -7,7 +7,7 @@
 export const CLE = 'consentement_mesure';
 export const DUREE_MOIS = 6;
 
-/** @returns {'accepte'|'refuse'|null} null : aucun choix, choix illisible ou périmé (il faut redemander) */
+/** `stockage` peut être null (localStorage inaccessible) : aucun choix connu. @returns {'accepte'|'refuse'|null} null : aucun choix, choix illisible ou périmé (il faut redemander) */
 export function lireChoix(stockage, maintenant = new Date()) {
     let valeur;
     try {
@@ -28,10 +28,13 @@ export function lireChoix(stockage, maintenant = new Date()) {
     return maintenant < echeance && date <= maintenant ? valeur.choix : null;
 }
 
+/** @returns {boolean} faux si le stockage est indisponible (null, navigation privée stricte, quota) : le choix vaut alors pour la session seulement */
 export function ecrireChoix(stockage, choix, maintenant = new Date()) {
     try {
         stockage.setItem(CLE, JSON.stringify({ choix, date: maintenant.toISOString() }));
+
+        return true;
     } catch (e) {
-        // Stockage indisponible (navigation privée stricte) : le choix vaut pour la page seulement.
+        return false;
     }
 }

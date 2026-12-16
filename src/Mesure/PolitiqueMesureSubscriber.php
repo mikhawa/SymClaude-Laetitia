@@ -27,17 +27,21 @@ final class PolitiqueMesureSubscriber
     #[AsEventListener(event: KernelEvents::RESPONSE, priority: -10)]
     public function onResponse(ResponseEvent $event): void
     {
-        if (!$this->mesure->estActive() || !$event->isMainRequest()) {
+        $origine = $this->mesure->origine();
+        if ('' === $origine || !$this->mesure->estActive() || !$event->isMainRequest()) {
             return;
         }
 
-        $reponse = $event->getResponse();
-        $politique = $reponse->headers->get('Content-Security-Policy');
-        if (null === $politique || '' === $politique) {
-            return;
+        // Chaque en-tête est réécrit : un navigateur applique l'intersection de TOUTES les politiques reçues, donc une
+        // seule valeur oubliée bloquerait Matomo (ou, pour Report-Only, fausserait les rapports).
+        $entetes = $event->getResponse()->headers;
+        foreach (['Content-Security-Policy', 'Content-Security-Policy-Report-Only'] as $nom) {
+            $valeurs = $entetes->all($nom);
+            if ([] === $valeurs) {
+                continue;
+            }
+            $entetes->set($nom, array_map(static fn (?string $valeur): string => self::completer((string) $valeur, $origine), $valeurs));
         }
-
-        $reponse->headers->set('Content-Security-Policy', self::completer($politique, $this->mesure->origine()));
     }
 
     /**

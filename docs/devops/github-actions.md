@@ -24,6 +24,8 @@ Un nouveau push sur la même référence annule l'exécution en cours (`concurre
 | 8 | Migrations sur base vierge | `doctrine:database:create`, `doctrine:migrations:migrate -n`, `doctrine:schema:validate` (env `test`) |
 | 9 | Tests avec couverture | `bin/phpunit --coverage-text --coverage-clover var/coverage/clover.xml` |
 
+**Tests JavaScript non lancés par la CI.** `tests/Js/lancer.sh` (modules purs de la mesure d'audience : `nettoyage`, `consentement`, `matomo`, `demarrage`, contrôle de syntaxe puis `tests/Js/mesure.test.mjs` sous Node 22, dans un conteneur `node:22-alpine` jetable) n'est appelé par aucune étape de `ci.yml`. Il se lance à la main, Docker requis : `sh tests/Js/lancer.sh`, depuis la racine du dépôt. Pas de Node dans le conteneur `php`.
+
 Les étapes bon marché passent d'abord pour échouer vite.
 
 Durée attendue : environ 10 à 15 minutes (la suite PHPUnit seule dure de 4 à 6 minutes en local). À confirmer au premier passage.
@@ -123,6 +125,7 @@ Fichier : `.github/dependabot.yml`, exécution hebdomadaire, messages de commit 
 
 - **Intégrité des assets d'importmap** : **résolu** par ADR 0009 § 3. `assets/vendor/` est versionné (le contenu exact des paquets JavaScript est figé dans git) et la construction ne télécharge plus rien. `importmap:audit` reste exécuté en CI pour les failles connues.
 - **Épinglage des images** : **fait** pour le `Dockerfile`, `compose.yaml` et `compose.prod.yaml` (digests). Mailpit est épinglé en `v1.34.1` ; l'étiquette `latest` n'est plus utilisée nulle part.
+- **Tests JavaScript de la mesure d'audience** : absents de `ci.yml` (voir « Ce que fait le job `ci` »). À ajouter comme étape du job `ci` (`sh tests/Js/lancer.sh`) : décision à prendre, la CI n'est pas modifiée par la documentation.
 - **Réglages GitHub** : le ruleset de `main` (statut requis « Qualité, migrations et tests ») reste à activer après le premier passage vert ; voir la section suivante.
 
 ## Réglages GitHub à faire (par l'utilisatrice)

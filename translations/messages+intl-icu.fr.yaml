@@ -308,7 +308,7 @@ mot_de_passe:
 
 mesure:
   titre: "Mesure d'audience"
-  texte: "Avec votre accord, ce site mesure sa fréquentation avec Matomo, hébergé par le CF2M, et dépose pour cela deux cookies. Sans accord, rien n'est déposé et Matomo n'est pas contacté. Vous pouvez changer d'avis à tout moment."
+  texte: "Avec votre accord, ce site mesure sa fréquentation avec Matomo, hébergé par le CF2M, et dépose pour cela des cookies. Sans accord, rien n'est déposé et Matomo n'est pas contacté. Vous pouvez changer d'avis à tout moment."
   en_savoir_plus: "En savoir plus (données personnelles)"
   accepter: "Accepter"
   refuser: "Refuser"
