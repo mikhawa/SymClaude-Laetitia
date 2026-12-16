@@ -20,6 +20,16 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
 #[CoversClass(PolitiqueMesureSubscriber::class)]
 final class MesureAudienceTest extends TestCase
 {
+    /**
+     * Le signalement « une fois par processus » est mémorisé dans une propriété statique :
+     * d'autres tests du même processus (tests fonctionnels) peuvent déjà avoir signalé la
+     * même configuration. On repart d'un état vierge pour que l'ordre des tests n'importe pas.
+     */
+    protected function setUp(): void
+    {
+        new \ReflectionProperty(MesureAudience::class, 'dejaSignalees')->setValue(null, []);
+    }
+
     #[Test]
     public function sansConfigurationLeSuiviEstInactifEtSilencieux(): void
     {
