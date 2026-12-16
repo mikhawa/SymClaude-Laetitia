@@ -1,26 +1,29 @@
 # Stack de PRÉPRODUCTION pour DOKPLOY (Traefik devant), dérivée de compose.prod.yaml (ADR 0009).
-# Fichier autonome lu par Dokploy sur la branche « main » (application de type « Compose », chemin : ./compose.dokploy.yaml).
+# Fichier autonome lu par Dokploy sur la branche « main » (application de type « Compose », chemin : ./deploiement/dokploy/compose.yaml).
+# RÉGLAGE OBLIGATOIRE : « Create Env File » actif (puis Save). Dokploy écrit alors l'onglet Environment dans
+# deploiement/dokploy/.env (ce dossier, non versionné) et lance « docker compose --env-file deploiement/dokploy/.env ».
+# Le compose est volontairement seul dans ce dossier : sans ce réglage, aucun .env n'est lu et le déploiement échoue sur
+# « required variable IMAGE is missing » au lieu de lire le .env Symfony de la racine (valeurs de développement).
 #
 # Différences avec compose.prod.yaml :
 #   - TLS, certificats et Let's Encrypt : Traefik (onglet « Domains » de Dokploy, service « nginx », port 80). nginx écoute
 #     en HTTP clair (gabarit docker/nginx/prod-proxy/) et ne publie AUCUN port : Dokploy rattache lui-même le service
 #     choisi à « dokploy-network » et pose les labels Traefik. Ni container_name, ni montage relatif, ni chemin d'hôte.
 #   - Pas de fichiers secrets.env / deploiement.env : toutes les variables viennent de l'onglet « Environment » de Dokploy
-#     (écrites dans un .env voisin du compose, utilisé ici pour l'INTERPOLATION seulement). Chaque conteneur ne reçoit que
+#     (écrites dans deploiement/dokploy/.env, utilisé ici pour l'INTERPOLATION seulement). Chaque conteneur ne reçoit que
 #     ce dont il a besoin (MariaDB ne voit pas APP_SECRET, l'application ne voit pas le mot de passe root).
 #   - Images GHCR construites par la CI (étiquettes php-<sha> et nginx-<sha>, publiées par la branche « main »).
 #   - Service « migrations » ponctuel (remplace l'étape « migrations » de scripts/deployer.sh).
 #   - Mailpit dans la pile : les emails sont capturés, jamais envoyés (MAILER_CAPTURE=1, garde-fou de l'entrypoint).
 #   - Tâches planifiées : « Schedules » de Dokploy (équivalent de scripts/crontab.exemple), pas de crontab hôte.
 #
-# Vérification de la syntaxe (valeurs factices) : voir dokploy.env.exemple et la CI (« Valider les fichiers Compose »).
+# Vérification de la syntaxe (valeurs factices) : voir deploiement/dokploy/env.exemple et la CI (« Valider les fichiers Compose »).
 x-journaux: &journaux
   driver: json-file
   options:
     max-size: "10m"
     max-file: "5"
 
-# Durcissement commun aux conteneurs PHP (FPM, worker, migrations).
 # Environnement minimal exigé par l'entrypoint (partagé avec le service « migrations », qui n'a besoin de rien d'autre).
 x-env-base: &env-base
   # « environment » est fixé ici, pas par l'utilisateur : un Environment mal rempli ne peut pas faire passer la
@@ -32,7 +35,7 @@ x-env-base: &env-base
   # L'entrypoint refuse un mot de passe qui casserait l'URL.
   DATABASE_URL: mysql://app:${MARIADB_PASSWORD:?MARIADB_PASSWORD manquant (openssl rand -hex 24)}@database:3306/app?serverVersion=11.4.0-MariaDB&charset=utf8mb4
   DEFAULT_URI: https://${DOMAINE:?DOMAINE manquant}
-  SYMFONY_TRUSTED_HOSTS: ${SYMFONY_TRUSTED_HOSTS:?SYMFONY_TRUSTED_HOSTS manquant (voir dokploy.env.exemple)}
+  SYMFONY_TRUSTED_HOSTS: ${SYMFONY_TRUSTED_HOSTS:?SYMFONY_TRUSTED_HOSTS manquant (voir deploiement/dokploy/env.exemple)}
   # AUCUN proxy de confiance : PHP ignore X-Forwarded-*. nginx (realip + fastcgi-symfony-proxy.inc) fournit l'IP du
   # client et force HTTPS / port 443. Voir docker/nginx/prod-proxy/.
   TRUSTED_PROXIES: ""
@@ -144,6 +147,10 @@ services:
   # Envoi des emails (vers Mailpit) et traitement des événements Stripe : consomme le transport « async ».
   worker:
     <<: *php
+    # « web » en plus des réseaux hérités : « donnees » et « courrier » sont internes (aucune sortie). Le worker consomme
+    # ConsumeRemoteEventMessage : avec PAYMENT_GATEWAY=stripe, il relit le PaymentIntent puis capture ou rembourse par
+    # l'API Stripe (sortie vers api.stripe.com). Même choix que compose.prod.yaml.
+    networks: [web, donnees, courrier]
     command: ["php", "bin/console", "messenger:consume", "async", "--time-limit=3600", "--memory-limit=128M", "-v"]
     stop_grace_period: 30s
     mem_limit: 256m
@@ -183,13 +190,14 @@ services:
 
   # Capture des emails (jamais d'envoi réel). AUCUN lien avec Traefik : le SMTP (1025) est destiné au réseau interne
   # « courrier » (php, worker), mais reste aussi joignable depuis nginx par « courrier_ui » (risque accepté, ADR 0014) ;
-  # l'interface web (8025) n'est publiée que par nginx (« courrier_ui »), sur un sous-domaine dédié (MAILPIT_DOMAINE, origine distincte de la boutique). Authentification : MP_UI_AUTH, SECRET DE NIVEAU
+  # l'interface web (8025) n'est publiée que par nginx (« courrier_ui »), sur un sous-domaine dédié (MAILPIT_DOMAINE,
+  # origine distincte de la boutique). Authentification : MP_UI_AUTH, SECRET DE NIVEAU
   # ADMINISTRATEUR (on y lit les liens de réinitialisation de mot de passe de n'importe quel compte). Messages en MÉMOIRE
   # seulement (données personnelles de démonstration) : perdus au redémarrage, 500 au plus.
   mailpit:
     image: axllent/mailpit:v1.35.0@sha256:e8e223dffcee725fc0e54371980e4c640a8994bcc38426a381f71988ef0749ec
     environment:
-      MP_UI_AUTH: ${MAILPIT_UI_AUTH:?MAILPIT_UI_AUTH manquant (utilisateur:mot_de_passe, voir dokploy.env.exemple)}
+      MP_UI_AUTH: ${MAILPIT_UI_AUTH:?MAILPIT_UI_AUTH manquant (utilisateur:mot_de_passe, voir deploiement/dokploy/env.exemple)}
       MP_MAX_MESSAGES: "500"
     expose:
       - "8025"

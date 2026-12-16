@@ -1,4 +1,4 @@
-# Transmission à php-fpm DERRIÈRE TRAEFIK (variante Dokploy, compose.dokploy.yaml). Remplace fastcgi-symfony.inc.
+# Transmission à php-fpm DERRIÈRE TRAEFIK (variante Dokploy, deploiement/dokploy/compose.yaml). Remplace fastcgi-symfony.inc.
 # Politique : PHP ne croit AUCUN en-tête X-Forwarded-* (TRUSTED_PROXIES vide). nginx est la seule source de vérité :
 #   - IP du client : module realip (default.conf), dernier élément de X-Forwarded-For (posé par Traefik) si la requête
 #     vient d'une plage privée ; sinon l'IP du pair. REMOTE_ADDR est donc déjà l'IP réelle.
