@@ -30,7 +30,7 @@
             <tbody>
                 <tr>
                     <td>Email address and password (stored only as a hash, never in plain text), account creation date, address confirmation status, role</td>
-                    <td>Create and manage your account, log you in, send you the confirmation link and, at your request, the password reset link</td>
+                    <td>Create and manage your account, log you in, {% if emails_captures %}produce the confirmation link and, at your request, the password reset link (these links are not sent to you: see “Recipients and processors”){% else %}send you the confirmation link and, at your request, the password reset link{% endif %}</td>
                     <td>Performance of the feature you request by registering (Art. 6(1)(b) GDPR); security of the site (legitimate interest, Art. 6(1)(f))</td>
                 </tr>
                 <tr>
@@ -75,7 +75,7 @@
         <ul>
             <li><strong>Account whose address was never confirmed:</strong> automatically deleted after 7 days (unless it has placed an order).</li>
             <li><strong>Confirmed account and orders:</strong> kept for as long as the account exists, that is, until you ask for it to be deleted (see “Your rights”). As the site is a demonstration, it may also be reset at any time.</li>
-            <li><strong>Unpaid orders:</strong> automatically cancelled after 24 hours (you are told by email).</li>
+            <li><strong>Unpaid orders:</strong> automatically cancelled after 24 hours{% if not emails_captures %} (you are told by email){% endif %}.</li>
             <li><strong>Emails that failed to send:</strong> kept for 30 days at most (they contain the recipient's address and the text of the message), then deleted automatically.</li>
             <li><strong>Address confirmation link:</strong> signed link, not stored in the database, with a limited period of validity.</li>
             <li><strong>Password reset request:</strong> link valid for 1 hour, stored as a hash, deleted after use.</li>
@@ -84,7 +84,11 @@
             {% if usage_stripe.estConcerne %}
             <li><strong>Stripe identifiers:</strong> the payment identifier (<code>pi_…</code>) and the refund identifier (<code>re_…</code>) are kept with the order, therefore for as long as your account exists. The payment (<code>pi_…</code>), event (<code>evt_…</code>) and refund (<code>re_…</code>) identifiers also appear in the site's technical logs, with the order identifier but without amounts, and never your email address, your name or card data; they are kept under the same conditions as the other logs. Amounts appear only in pending or failed webhook messages, which are purged after 30 days. Stripe keeps the data it processes according to its own policy.</li>
             {% endif %}
+            {% if sauvegardes == 'dokploy' %}
+            <li><strong>Backups:</strong> the database (which contains accounts and orders) and the product images are backed up every night, encrypted, and sent off the server; 7 backups are kept. Data erased from the database therefore disappears from the backups after 7 days at the latest.</li>
+            {% else %}
             <li><strong>Backups:</strong> the database (which contains accounts and orders) is backed up every night; local copies are kept for 7 days, and the encrypted copy sent off the server keeps 7 daily and 4 weekly backups. Data erased from the database therefore disappears from the backups after this period at the latest.</li>
+            {% endif %}
         </ul>
 
         <h2>Recipients and processors</h2>
@@ -98,7 +102,11 @@
                     being selected (the pre-production environment is not yet online)
                 {% endif %};
             </li>
+            {% if emails_captures %}
+            <li><strong>no email delivery provider</strong>: the site's emails (address confirmation, forgotten password, orders) are neither passed to a provider nor delivered. They are held on the server, in a test mailbox that only the administrator can access, with the recipient's address and the content of the message; they are kept in memory, erased when the service restarts, and limited to the latest 500. Your email address is therefore confirmed by hand by the administrator, and an unconfirmed account is deleted after 7 days;</li>
+            {% else %}
             <li><strong>an email delivery provider</strong>, which transmits the site's emails (address confirmation, forgotten password, demonstration order confirmation): it receives your email address and the content of the message; provider not yet chosen;</li>
+            {% endif %}
             {% if usage_stripe.estConcerne %}
             <li>
                 <strong>Stripe Payments Europe Limited</strong> (Ireland), payment provider, when you pay or have paid through Stripe

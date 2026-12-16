@@ -3,7 +3,7 @@
 [Retour à l'accueil](../../../README.md)
 
 - **Date :** 2026-12-04
-- **Statut :** acceptée le 2026-12-04 par l'utilisatrice, avec toutes les recommandations du § 12 (réponses au § 13) ; amendée le 2026-12-07 après implémentation (§ 14) et le 2026-12-14 (amendements 11 et 12 : `PAYMENT_GATEWAY` lu depuis `deploiement.env`, contrôles de l'entrypoint, ADR 0013)
+- **Statut :** acceptée le 2026-12-04 par l'utilisatrice, avec toutes les recommandations du § 12 (réponses au § 13) ; amendée le 2026-12-07 après implémentation (§ 14) et le 2026-12-14 (amendements 11 et 12 : `PAYMENT_GATEWAY` lu depuis `deploiement.env`, contrôles de l'entrypoint, ADR 0013) ; le 2026-12-16 (amendement 13 : variante Dokploy du CF2M, décrite par l'ADR 0014)
 - **Auteur :** agent `architecte`
 - **Liens :** ADR 0006 (workflow, décrément atomique), 0007 (back-office), 0008 (CSP, HSTS, `Permissions-Policy`, COOP) ; `PLAN.md` étape 13 ; audits de sécurité des étapes 7, 10, 11 et 12 (reports H1, H2, M4, B2, B3, B6, M2 de la CI) ; `docs/devops/docker-setup.md`, `docs/devops/github-actions.md`
 
@@ -354,3 +354,9 @@ Conformes au § 8 et aux réponses du § 13, précisées par l'implémentation :
 - L'entrypoint de production (amendement 8) refuse aussi toute passerelle autre que `fake`/`stripe` ; avec `stripe`, il exige une clé de test (`sk_test_`/`rk_test_`) et un secret `whsec_`, sans afficher les valeurs (ADR 0013, amendement 27).
 - Le worker consomme aussi les événements Stripe (`ConsumeRemoteEventMessage`, transport `async`).
 - La CI valide les fichiers Compose, dont la production en `fake` et en `stripe` (valeurs factices).
+
+### Amendement 13 — Variante Dokploy du CF2M (2026-12-16, ADR 0014)
+
+- La préproduction est hébergée sur le **Dokploy du CF2M** (https://laetitia.cf2m.tech/, `compose.dokploy.yaml`, TLS par Traefik) : décisions, risques acceptés et correctifs de l'audit court du 2026-12-16 dans l'**ADR 0014**. Pour cette variante, l'ADR 0014 l'emporte sur la présente ADR là où elles divergent : Mailpit au lieu d'un SMTP (§ 6 et « Alternatives écartées »), images par étiquette seule (amendement 4), Volume Backups Dokploy au lieu de restic (§ 13, point 7), service `migrations` et Schedules Dokploy au lieu de `scripts/deployer.sh` et de la crontab (amendement 1).
+- **La variante VPS de la présente ADR est conservée sans changement** (`compose.prod.yaml`, certbot, `scripts/deployer.sh`, restic, déploiement par digest).
+- Deux changements communs aux deux variantes : `COPY --chmod=755` de l'entrypoint dans le `Dockerfile` (le fichier est en `100644` dans git : l'image php publiée jusque-là était probablement inutilisable, à constater sur la prochaine image) ; l'entrypoint refuse un mot de passe de `DATABASE_URL` contenant un caractère à encoder (mot de passe hexadécimal).

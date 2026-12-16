@@ -9,6 +9,9 @@ twig:
         editrice_email: '%app.editrice.email%'
         hebergeur_nom: '%app.hebergeur.nom%'
         hebergeur_adresse: '%app.hebergeur.adresse%'
+        # Faits de la préproduction (voir .env) : emails capturés par Mailpit, mode de sauvegarde.
+        emails_captures: '%app.legal.emails_captures%'
+        sauvegardes: '%app.legal.sauvegardes%'
 
 when@test:
     twig:

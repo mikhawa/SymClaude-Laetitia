@@ -1,0 +1,20 @@
+# Gabarit (substitution de NGINX_HSTS au démarrage) -> /etc/nginx/conf.d/en-tetes.inc (non chargé seul : seuls *.conf le sont).
+# En-têtes de sécurité de la production (ADR 0008 et 0009 § 2).
+# À inclure dans le bloc server HTTPS ET dans chaque location qui déclare ses propres add_header
+# (sinon nginx n'hérite plus de ceux du bloc parent).
+#
+# La CSP complète (nonce, bloquante) est posée par Symfony ; nginx ne garde que frame-ancestors, utile aussi
+# sur les fichiers statiques.
+add_header X-Frame-Options "DENY" always;
+add_header Content-Security-Policy "frame-ancestors 'none'" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+# `autoplay` n'est volontairement pas restreint : le son des pianos en dépend.
+add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+add_header Cross-Origin-Opener-Policy "same-origin" always;
+# HSTS : valeur fournie par NGINX_HSTS (le site n'est servi qu'en HTTPS par Traefik). Vide, l'en-tête n'est pas envoyé.
+#   Étape 1 : max-age=300 ; étape 2 (après une à deux semaines sans incident) : max-age=31536000; includeSubDomains
+#   JAMAIS « preload » (ADR 0008).
+add_header Strict-Transport-Security "${NGINX_HSTS}" always;
+# Préproduction : jamais indexée. À retirer pour une future vraie production (avec DEMO_BANDEAU=0).
+add_header X-Robots-Tag "noindex, nofollow" always;

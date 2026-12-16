@@ -2,7 +2,7 @@
 
 [Retour à l'accueil](../../README.md)
 
-Cette page décrit la stack Docker de développement (`compose.yaml`) et les images construites à partir du `Dockerfile` à la racine. La préproduction (fichier `compose.prod.yaml`, images de production, sauvegardes) est décrite dans [vps-preprod.md](vps-preprod.md).
+Cette page décrit la stack Docker de développement (`compose.yaml`) et les images construites à partir du `Dockerfile` à la racine. La préproduction (fichier `compose.prod.yaml`, images de production, sauvegardes) est décrite dans [vps-preprod.md](vps-preprod.md) ; la variante Dokploy (`compose.dokploy.yaml`, Traefik) l'est dans [dokploy-preprod.md](dokploy-preprod.md).
 
 Les commandes se lancent depuis WSL, dans le dossier du clone (exemple : `~/SymClaude`).
 
@@ -32,8 +32,8 @@ Un seul `Dockerfile`, à la racine, multi-étapes (ADR 0009 § 3) :
 | `php-base` | PHP 8.5-fpm et extensions `intl`, `pdo_mysql`, `zip`, `gd`, `pcntl` | Base des autres étapes |
 | `dev` | pcov, git, unzip, Composer, utilisateur aligné sur `HOST_UID` / `HOST_GID` | `compose.yaml` (`target: dev`) |
 | `build` | Dépendances sans `--dev`, code, cache de production réchauffé, assets compilés | Étape intermédiaire |
-| `prod` | Image `php` de production (php-fpm et worker), code non inscriptible | GitHub Actions, préproduction |
-| `nginx-prod` | Image `nginx` de production (fichiers publics compilés seulement) | GitHub Actions, préproduction |
+| `prod` | Image `php` de production (php-fpm et worker), code non inscriptible | GitHub Actions, préproduction (VPS et Dokploy) |
+| `nginx-prod` | Image `nginx` de production (fichiers publics compilés seulement) | GitHub Actions, préproduction (VPS et Dokploy) |
 
 Le `.dockerignore` exclut `.git`, `var/`, `vendor/`, les secrets (`.env.local`, `secrets*.env`, `restic.env`, `deploiement.env`), les tests, la documentation et les uploads.
 

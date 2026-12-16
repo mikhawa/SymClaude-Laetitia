@@ -29,6 +29,9 @@ parameters:
     # Hébergeur (variables d'environnement HEBERGEUR_NOM et HEBERGEUR_ADRESSE, voir .env) ; vides tant que le VPS n'est pas choisi.
     app.hebergeur.nom: '%env(string:HEBERGEUR_NOM)%'
     app.hebergeur.adresse: '%env(string:HEBERGEUR_ADRESSE)%'
+    # Faits affichés par les pages légales : emails capturés (MAILER_CAPTURE=1, Dokploy) et mode de sauvegarde (restic | dokploy).
+    app.legal.emails_captures: '%env(bool:MAILER_CAPTURE)%'
+    app.legal.sauvegardes: '%env(string:SAUVEGARDES)%'
 
 services:
     # default configuration for services in *this* file

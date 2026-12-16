@@ -38,7 +38,7 @@ flowchart LR
 - Les images produits sont stockées sur le disque (`public/uploads/products/`), seul leur nom est en base.
 - Les détails d'infrastructure (services, ports, variables, volumes, commandes) sont dans [docker-setup.md](../devops/docker-setup.md) : ce document ne les répète pas.
 - CI GitHub Actions : **en place** (étape 13), [github-actions.md](../devops/github-actions.md) : lints, PHPStan, PHP-CS-Fixer, audits, migrations sur base vierge, tests avec couverture, et image de production publiée sur GHCR à chaque `main`.
-- Préproduction sur VPS : **fichiers et procédure en place** (étape 13), [vps-preprod.md](../devops/vps-preprod.md) ; **serveur et domaine : prévus** (pas encore commandés).
+- Préproduction : **deux variantes**. B (en place, déploiement à faire) : serveur Dokploy du CF2M, Traefik devant, [dokploy-preprod.md](../devops/dokploy-preprod.md). A (fichiers en place, VPS non commandé) : [vps-preprod.md](../devops/vps-preprod.md).
 
 ### Préproduction (ADR 0009)
 
@@ -48,7 +48,8 @@ flowchart LR
 | `Dockerfile`, cibles `prod` et `nginx-prod` | Images construites par GitHub Actions (job `image`, sur `main`) et publiées sur GHCR par SHA ; aucun code source sur le serveur | En place |
 | `scripts/` | `deployer.sh` (sauvegarde, migrations, bascule, contrôles), `sauvegarder.sh` et `restaurer.sh` (base et images, envoi chiffré restic), `test-fumee.sh`, `prod-local.sh` (essai local) | En place |
 | Sessions, limiteurs et cache | Dans `var/share`, volume partagé par `php` et `worker` : pas de Redis (un seul conteneur `php`) | En place |
-| Serveur VPS et nom de domaine | Pas encore commandés : l'exploitante lance les commandes, Claude ne se connecte jamais au serveur | Prévu |
+| `compose.dokploy.yaml`, `docker/nginx/prod-proxy/`, `dokploy.env.exemple` | Variante B : stack pour Dokploy (Traefik termine le TLS, nginx en HTTP clair sur le réseau de l'application, `migrations` ponctuel, Mailpit capture les emails, Schedules et Volume Backups de Dokploy) | En place (fichiers) ; déploiement à faire ([dokploy-preprod.md](../devops/dokploy-preprod.md)) |
+| Serveur VPS dédié (variante A) | Non commandé : l'exploitante lance les commandes, Claude ne se connecte jamais au serveur | Prévu |
 
 ## 3. Stack applicative
 
@@ -70,7 +71,7 @@ flowchart LR
 | Symfony Clock | `symfony/clock` v7.4.21 | Dates des entités (`Clock::get()->now()`), horloge simulable en test | En place |
 | Symfony Translation et Intl | `symfony/translation` 7.4.*, `symfony/intl` 7.4.*, `twig/intl-extra` ^3.31 | Catalogues ICU en YAML, trois langues (§ 6.8) ; dates par les filtres `date_site` et `date_heure_site` (fuseau `Europe/Brussels`, format `en_GB` pour l'anglais) | En place (étapes 14 et 16) |
 | Messenger / Doctrine Messenger | `symfony/doctrine-messenger` v7.4.24 | Transport `async` (table `messenger_messages`, `MESSENGER_TRANSPORT_DSN`). Emails asynchrones en production et préproduction : service `worker` (`messenger:consume async`). Envoi immédiat (`sync`) en dev et en test | En place (étape 13) |
-| Mailer | `symfony/mailer` v7.4.24 | Envoi d'emails : Mailpit en dev, fournisseur SMTP en préproduction (`MAILER_DSN` dans `secrets.env`) | En place |
+| Mailer | `symfony/mailer` v7.4.24 | Envoi d'emails : Mailpit en dev ; en préproduction VPS, fournisseur SMTP (`MAILER_DSN` dans `secrets.env`) ; en préproduction Dokploy, Mailpit capture sans envoi (`MAILER_CAPTURE=1`, [ADR 0014](decisions/0014-preproduction-sur-dokploy-cf2m.md)) | En place |
 | Commandes console d'exploitation | `src/Command/` | `app:demo:installer`, `app:demo:reinitialiser-stock`, `app:admin:creer`, `app:comptes:purger-non-confirmes` (ADR 0009 § 7 à 9) ; `app:commandes:expirer`, `app:demo:expedier-commandes`, `app:messenger:purger-echecs` (ADR 0012, § 6.10) | En place (étapes 13 et 16) |
 | Sécurité | `symfony/security-bundle` v7.4.24 | Connexion par formulaire, déconnexion, « se souvenir de moi », rôles, limitation des essais, voters `ORDER_VIEW` et `ORDER_PAY` | En place (étapes 7, 9 et 10) |
 | Formulaires et validation | `symfony/form` v7.4.25, `symfony/validator` v7.4.25 | Inscription, mot de passe oublié, nouveau mot de passe | En place (étape 7) |
@@ -629,7 +630,7 @@ Source : `PLAN.md`.
 | 10 | Paiement factice (`PaymentGatewayInterface`, `OrderTransitioner`, `OrderPaidSubscriber`, tests fonctionnels) | Fait |
 | 11 | Back-office EasyAdmin (tableau de bord, pianos, catégories, commandes, comptes ; ADR 0007) | En place |
 | 12 | Qualité, sécurité et documentation (CSP par nonce, en Report-Only à cette étape puis bloquante à l'étape 13, garde des fixtures, inscription à réponse neutre, son et clavier des pianos, documentation) | En place (2026-12-04 ; PHPStan niveau 6, PHP-CS-Fixer, pcov) |
-| 13 | CI GitHub Actions et préproduction VPS (ADR 0009) | CI et image GHCR en place ; stack de préproduction, scripts et procédure prêts (`docs/devops/vps-preprod.md`) ; **VPS et domaine : à venir** |
+| 13 | CI GitHub Actions et préproduction (ADR 0009) | CI et image GHCR en place ; stack de préproduction, scripts et procédure prêts (`docs/devops/vps-preprod.md`) ; variante Dokploy préparée (`docs/devops/dokploy-preprod.md`), **déploiement à faire** ; VPS dédié non commandé |
 | 14 | Traduction en anglais et japonais (ADR 0010 acceptée le 2026-12-08, cinq lots : socle de langue, extraction du français, anglais et japonais, contenu et commandes, pages légales et détection) | En place (lots 1 à 5) |
 | 15 | Pianos droits et filtre par catégorie (ADR 0011 acceptée le 2026-12-11 : catégorie et filtre, image 3D, son, démo à deux catégories) | En place (lots 1 à 4) ; contrôle visuel par l'utilisatrice à faire |
 | 16 | Expédition simulée, remboursement par la passerelle, emails à la cliente, annulation par la cliente, expiration des commandes, commandes console (ADR 0012 acceptée le 2026-12-13 : quatre lots) | En place (lots 1 à 4) ; validation par l'utilisatrice à faire (emails dans Mailpit, « Mon compte ») |
@@ -650,5 +651,5 @@ Source : `PLAN.md`.
   - [0008 — Politique de sécurité du contenu (CSP) par nonce](decisions/0008-politique-securite-contenu-csp.md)
   - [0009 — Préproduction sur VPS](decisions/0009-preproduction-sur-vps.md)
   - [0010 — Internationalisation : anglais et japonais](decisions/0010-internationalisation.md)
-- [Préproduction sur VPS](../devops/vps-preprod.md) et [CI GitHub Actions](../devops/github-actions.md).
+- [Préproduction sur VPS](../devops/vps-preprod.md), [préproduction sur Dokploy](../devops/dokploy-preprod.md) et [CI GitHub Actions](../devops/github-actions.md).
 - [Plan de travail](../../PLAN.md) et [README](../../README.md).
