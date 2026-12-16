@@ -1,0 +1,141 @@
+# nginx de production DERRIÈRE UN PROXY INVERSE (Dokploy : Traefik termine TLS et Let's Encrypt). Gabarit sélectionné
+# par NGINX_ENVSUBST_TEMPLATE_DIR=/etc/nginx/templates-proxy (compose.dokploy.yaml) ; l'image garde aussi les gabarits
+# TLS de docker/nginx/prod/ (compose.prod.yaml), non chargés ici.
+# Ce nginx écoute en CLAIR sur le port 80, sans redirection ni TLS : Traefik s'en charge. Il n'est joignable que par les
+# réseaux Docker (aucun port publié).
+#   DOMAINE     nom de domaine public (ex. laetitia.cf2m.tech) : seul hôte servi
+#   NGINX_HSTS  valeur de Strict-Transport-Security, envoyée SEULEMENT si Traefik indique HTTPS (X-Forwarded-Proto), voir en-tetes.inc
+# Substitution : filtre NGINX_ENVSUBST_FILTER (compose.dokploy.yaml) ; les variables nginx ($uri, $host...) ne sont pas touchées.
+
+# Journal d'accès sans chaîne de requête (jetons de vérification d'email : ?signature=...&token=...) :
+# $uri n'en contient pas. Le segment de jeton de la réinitialisation de mot de passe est masqué.
+# Ni référent (il pourrait porter une chaîne de requête) ni cookies.
+map $uri $uri_journal {
+    ~^(?<debut>/mot-de-passe-oublie/reinitialiser/)[^/]+ "${debut}***";
+    default $uri;
+}
+
+# HSTS seulement pour les requêtes arrivées en HTTPS chez Traefik (en-tête X-Forwarded-Proto). Forgé par un autre
+# conteneur du réseau, il ne produit qu'un en-tête HSTS sur une réponse HTTP, que les navigateurs ignorent.
+map $http_x_forwarded_proto $hsts {
+    https "${NGINX_HSTS}";
+    default "";
+}
+
+log_format maison '$remote_addr [$time_local] "$request_method $uri_journal $server_protocol" '
+                  '$status $body_bytes_sent "$http_user_agent" $request_time';
+
+access_log /dev/stdout maison;
+error_log /dev/stderr error;
+
+server_tokens off;
+
+# --- Hôtes inconnus : connexion coupée sans réponse (empoisonnement de l'en-tête Host) ---------------------
+server {
+    listen 80 default_server;
+    server_name _;
+    return 444;
+}
+
+# --- Site (HTTP clair, derrière Traefik) -------------------------------------------------------------------
+server {
+    listen 80;
+    server_name ${DOMAINE};
+
+    root /var/www/html/public;
+    client_max_body_size 8m;
+
+    include /etc/nginx/conf.d/en-tetes.inc;
+
+    # Jamais de fichier caché servi.
+    location ~ /\. {
+        return 404;
+    }
+
+    location = /robots.txt {
+        default_type text/plain;
+        include /etc/nginx/conf.d/en-tetes.inc;
+        return 200 "User-agent: *\nDisallow: /\n";
+    }
+
+    # Rapports CSP : corps de 16 Kio au plus (le contrôleur en accepte 8 Kio).
+    location = /csp-rapport {
+        client_max_body_size 16k;
+        include /etc/nginx/fastcgi-symfony.inc;
+    }
+
+    # Webhook de Stripe (ADR 0013 § 4) : corps de 256 Kio au plus (un événement en pèse quelques Kio).
+    location = /webhook/stripe {
+        client_max_body_size 256k;
+        include /etc/nginx/fastcgi-symfony.inc;
+    }
+
+    # Ressources versionnées par AssetMapper : le nom change avec le contenu, cache d'un an.
+    location /assets/ {
+        try_files $uri =404;
+        expires 1y;
+        access_log off;
+        add_header Cache-Control "public, immutable" always;
+        include /etc/nginx/conf.d/en-tetes.inc;
+    }
+
+    # Ressources des bundles (assets:install), non versionnées.
+    location /bundles/ {
+        try_files $uri =404;
+        expires 7d;
+        access_log off;
+        add_header Cache-Control "public" always;
+        include /etc/nginx/conf.d/en-tetes.inc;
+    }
+
+    # Images produits (volume « uploads », écrit par php, lu par nginx) et miniatures Liip (volume « media_cache »).
+    # Une miniature absente est générée par Symfony : repli sur le contrôleur frontal.
+    location /uploads/products/ {
+        try_files $uri =404;
+        expires 7d;
+        access_log off;
+        add_header Cache-Control "public" always;
+        include /etc/nginx/conf.d/en-tetes.inc;
+    }
+
+    location /media/cache/ {
+        try_files $uri @symfony;
+        expires 7d;
+        add_header Cache-Control "public" always;
+        include /etc/nginx/conf.d/en-tetes.inc;
+    }
+
+    location / {
+        try_files $uri @symfony;
+    }
+
+    location @symfony {
+        include /etc/nginx/fastcgi-symfony.inc;
+    }
+
+    # Aucun script PHP n'est exécutable par son URL.
+    location ~ \.php$ {
+        return 404;
+    }
+}
+
+# --- Sonde interne : joignable seulement depuis le conteneur nginx lui-même ------------------------------------
+server {
+    listen 127.0.0.1:8081;
+    server_name _;
+    access_log off;
+    allow 127.0.0.1;
+    deny all;
+
+    location = /fpm-ping {
+        fastcgi_pass php:9000;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_NAME /fpm-ping;
+        fastcgi_param SCRIPT_FILENAME /fpm-ping;
+    }
+
+    location = /nginx-sante {
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+}

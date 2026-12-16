@@ -1,0 +1,205 @@
+# Stack de PRÉPRODUCTION pour DOKPLOY (Traefik devant), dérivée de compose.prod.yaml (ADR 0009).
+# Fichier autonome lu par Dokploy sur la branche « main » (application de type « Compose », chemin : ./compose.dokploy.yaml).
+#
+# Différences avec compose.prod.yaml :
+#   - TLS, certificats et Let's Encrypt : Traefik (onglet « Domains » de Dokploy, service « nginx », port 80). nginx écoute
+#     en HTTP clair (gabarit docker/nginx/prod-proxy/) et ne publie AUCUN port : Dokploy rattache lui-même le service
+#     choisi à « dokploy-network » et pose les labels Traefik. Ni container_name, ni montage relatif, ni chemin d'hôte.
+#   - Pas de fichiers secrets.env / deploiement.env : toutes les variables viennent de l'onglet « Environment » de Dokploy
+#     (écrites dans un .env voisin du compose, utilisé ici pour l'INTERPOLATION seulement). Chaque conteneur ne reçoit que
+#     ce dont il a besoin (MariaDB ne voit pas APP_SECRET, l'application ne voit pas le mot de passe root).
+#   - Images GHCR construites par la CI (étiquettes php-<sha> et nginx-<sha>, publiées par la branche « main »).
+#   - Service « migrations » ponctuel (remplace l'étape « migrations » de scripts/deployer.sh).
+#   - Mailpit dans la pile : les emails sont capturés, jamais envoyés (MAILER_CAPTURE=1, garde-fou de l'entrypoint).
+#   - Tâches planifiées : « Schedules » de Dokploy (équivalent de scripts/crontab.exemple), pas de crontab hôte.
+#
+# Vérification de la syntaxe (valeurs factices) : voir dokploy.env.exemple et la CI (« Valider les fichiers Compose »).
+x-journaux: &journaux
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+# Durcissement commun aux conteneurs PHP (FPM, worker, migrations).
+x-php: &php
+  image: ${IMAGE:?IMAGE manquante (onglet Environment)}:php-${IMAGE_TAG:?IMAGE_TAG manquante (onglet Environment)}${DIGEST_PHP:-}
+  environment: &php-env
+    # « environment » est fixé ici, pas par l'utilisateur : un Environment mal rempli ne peut pas faire passer la
+    # préproduction en mode dev ou debug (l'entrypoint le refuse aussi).
+    APP_ENV: prod
+    APP_DEBUG: "0"
+    APP_SECRET: ${APP_SECRET:?APP_SECRET manquant (openssl rand -hex 32)}
+    # Mot de passe en hexadécimal (openssl rand -hex 24) : aucun encodage d'URL nécessaire.
+    DATABASE_URL: mysql://app:${MARIADB_PASSWORD:?MARIADB_PASSWORD manquant}@database:3306/app?serverVersion=11.4.0-MariaDB&charset=utf8mb4
+    DEFAULT_URI: https://${DOMAINE:?DOMAINE manquant}
+    SYMFONY_TRUSTED_HOSTS: ${SYMFONY_TRUSTED_HOSTS:?SYMFONY_TRUSTED_HOSTS manquant (voir dokploy.env.exemple)}
+    # Traefik -> nginx -> FastCGI : l'IP vue par PHP est celle de Traefik sur dokploy-network (réseau privé Docker).
+    # Les en-têtes X-Forwarded-* ne sont crus que d'un pair de ces plages (voir docs/devops : risque d'un conteneur voisin).
+    TRUSTED_PROXIES: private_ranges
+    # Emails capturés par Mailpit : exception étroite du garde-fou (n'autorise que smtp://mailpit:1025).
+    MAILER_CAPTURE: "1"
+    MAILER_DSN: smtp://mailpit:1025
+    PAYMENT_GATEWAY: ${PAYMENT_GATEWAY:-fake}
+    STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+    STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+    DEMO_BANDEAU: "1"
+    HEBERGEUR_NOM: ${HEBERGEUR_NOM:-}
+    HEBERGEUR_ADRESSE: ${HEBERGEUR_ADRESSE:-}
+  networks: [web, donnees]
+  restart: unless-stopped
+  logging: *journaux
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+  pids_limit: 256
+  # Système de fichiers en lecture seule (voir compose.prod.yaml) : seuls les volumes et ces tmpfs sont inscriptibles.
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m,mode=1777,noexec,nosuid
+    - /var/www/html/var/cache/prod/vich_uploader:size=16m,uid=1000,gid=1000,mode=0755,noexec,nosuid
+
+services:
+  nginx:
+    image: ${IMAGE:?IMAGE manquante (onglet Environment)}:nginx-${IMAGE_TAG:?IMAGE_TAG manquante (onglet Environment)}${DIGEST_NGINX:-}
+    environment:
+      DOMAINE: ${DOMAINE:?DOMAINE manquant}
+      # HSTS : posé par nginx seulement si Traefik a reçu la requête en HTTPS (X-Forwarded-Proto).
+      NGINX_HSTS: ${NGINX_HSTS:-max-age=300}
+      # Gabarits « derrière un proxy » (HTTP clair, sans TLS) au lieu des gabarits TLS par défaut de l'image.
+      NGINX_ENVSUBST_TEMPLATE_DIR: /etc/nginx/templates-proxy
+      NGINX_ENVSUBST_FILTER: ^(DOMAINE|NGINX_HSTS)$$
+    # AUCUN port publié (Traefik occupe 80 et 443 sur l'hôte) : domaine = nginx, port 80, dans l'onglet Domains.
+    expose:
+      - "80"
+    volumes:
+      - uploads:/var/www/html/public/uploads/products:ro
+      - media_cache:/var/www/html/public/media/cache:ro
+    networks: [web]
+    depends_on:
+      php:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8081/fpm-ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    logging: *journaux
+    mem_limit: 128m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID, NET_BIND_SERVICE]
+
+  # Migrations Doctrine, une fois par déploiement, avant php et worker (remplace l'étape « migrations » de
+  # scripts/deployer.sh). Pas de sauvegarde automatique avant : voir « Volume Backups » dans la documentation. Les
+  # migrations doivent rester compatibles avec la version précédente (retour en arrière = ancien IMAGE_TAG, sans annuler
+  # les migrations déjà jouées).
+  migrations:
+    <<: *php
+    command: ["php", "bin/console", "doctrine:migrations:migrate", "-n", "--allow-no-migration"]
+    restart: "no"
+    mem_limit: 256m
+    depends_on:
+      database:
+        condition: service_healthy
+
+  php:
+    <<: *php
+    mem_limit: 768m
+    volumes:
+      - uploads:/var/www/html/public/uploads/products
+      - media_cache:/var/www/html/public/media/cache
+      - share:/var/www/html/var/share
+    depends_on:
+      database:
+        condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "SCRIPT_NAME=/fpm-ping SCRIPT_FILENAME=/fpm-ping REQUEST_METHOD=GET cgi-fcgi -bind -connect 127.0.0.1:9000 | grep -q pong"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # Envoi des emails (vers Mailpit) et traitement des événements Stripe : consomme le transport « async ».
+  worker:
+    <<: *php
+    command: ["php", "bin/console", "messenger:consume", "async", "--time-limit=3600", "--memory-limit=128M", "-v"]
+    stop_grace_period: 30s
+    mem_limit: 256m
+    volumes:
+      - share:/var/www/html/var/share
+    depends_on:
+      database:
+        condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
+
+  database:
+    image: mariadb:11.4@sha256:221c31c85c2243416cd7067326bc803694243bcf1d1edd3e655bee3e3124a476
+    # Secrets de MariaDB seulement ; lus à la création du volume (les changer ensuite ne modifie pas la base existante).
+    environment:
+      MARIADB_DATABASE: app
+      MARIADB_USER: app
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?MARIADB_PASSWORD manquant (openssl rand -hex 24)}
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?MARIADB_ROOT_PASSWORD manquant (openssl rand -hex 24)}
+      MARIADB_ROOT_HOST: localhost
+    networks: [donnees]
+    volumes:
+      - database_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+    logging: *journaux
+    mem_limit: 640m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID, DAC_OVERRIDE, FOWNER]
+
+  # Capture des emails (jamais d'envoi réel). SMTP (1025) joignable seulement sur le réseau interne « donnees ».
+  # Interface web protégée par MP_UI_AUTH, exposée par un domaine Dokploy (voir la documentation) : chemin /mailpit
+  # (MP_WEBROOT) du même domaine, service « mailpit », port 8025. Messages gardés en MÉMOIRE seulement (ils contiennent
+  # des données personnelles de démonstration) : perdus au redémarrage, au plus 500 conservés.
+  mailpit:
+    image: axllent/mailpit:v1.35.0@sha256:e8e223dffcee725fc0e54371980e4c640a8994bcc38426a381f71988ef0749ec
+    environment:
+      MP_UI_AUTH: ${MAILPIT_UI_AUTH:?MAILPIT_UI_AUTH manquant (utilisateur:mot_de_passe, voir dokploy.env.exemple)}
+      MP_WEBROOT: ${MAILPIT_WEBROOT:-mailpit}
+      MP_MAX_MESSAGES: "500"
+    expose:
+      - "8025"
+    networks: [donnees]
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+    logging: *journaux
+    mem_limit: 128m
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+networks:
+  web: {}
+  # Interne : aucune sortie vers Internet, inaccessible à nginx.
+  donnees:
+    internal: true
+
+# Volumes nommés uniquement (Dokploy les nomme <application>_<volume> ; « Volume Backups » : database_data et uploads).
+volumes:
+  database_data:
+  uploads:
+  media_cache:
+  share:
