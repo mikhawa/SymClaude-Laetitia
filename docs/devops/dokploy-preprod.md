@@ -300,18 +300,26 @@ Ce que la page « Données personnelles » dit alors, en résumé :
 
 ## 5. Mesure d'audience (Matomo)
 
-La préproduction mesure sa fréquentation avec **Matomo**, hébergé par le CF2M (site n° 4). Le suivi est **soumis à consentement** : tant que la visiteuse n'a pas accepté, le navigateur ne contacte pas Matomo et ne dépose aucun cookie de mesure. Décision et choix techniques : ADR 0015 (`docs/architecture/decisions/0015-…`, rédigée par `architecte`). Ce paragraphe ne répète que l'exploitation.
+La préproduction mesure sa fréquentation avec **Matomo**, hébergé par le CF2M (site n° 4). Le suivi est **soumis à consentement** : tant que la visiteuse n'a pas accepté, le navigateur ne contacte pas Matomo et ne dépose aucun cookie de mesure. Décision et choix techniques : ADR 0015 (`docs/architecture/decisions/0015-mesure-audience-matomo-avec-consentement.md`). Ce paragraphe ne répète que l'exploitation.
 
 ### Réglages (onglet Environment)
 
-| Variable | Valeur attendue | Défaut du compose |
-|----------|-----------------|-------------------|
-| `MATOMO_URL` | adresse `https://` absolue finissant par `/` | `https://matomo.cf2m.tech/` |
-| `MATOMO_SITE_ID` | entier positif | `4` |
+| Situation dans l'onglet Environment | Suivi |
+|-------------------------------------|-------|
+| Variables **absentes** | **actif**, avec les défauts du compose : `MATOMO_URL=https://matomo.cf2m.tech/`, `MATOMO_SITE_ID=4` |
+| Les deux variables **écrites vides** (`MATOMO_URL=` et `MATOMO_SITE_ID=`) | **désactivé**, sans aucun message |
+| Valeur **mal formée**, ou une seule des deux renseignée | **désactivé**, avec une erreur journalisée une seule fois |
 
-- **Suivi actif** : les deux valeurs sont renseignées et valides, ou laissées aux défauts du compose.
-- **Suivi désactivé** : valeur vide, ou valeur invalide (ex. `MATOMO_URL=desactive`). Une valeur invalide ne fait pas échouer le démarrage : un avertissement est journalisé, et aucune mesure n'est faite.
+- `MATOMO_URL` : adresse `https://` absolue finissant par `/`. `MATOMO_SITE_ID` : entier positif.
 - Après modification de l'onglet : **Redeploy**.
+
+### Comportement attendu
+
+- **Avant l'accord** : le bandeau s'affiche ; aucune requête vers Matomo, aucun cookie Matomo.
+- **Accord** : « Accepter » charge `matomo.js` et compte les pages vues. Les pages sont comptées une seule fois, y compris après navigation sans rechargement.
+- **Refus et retrait** : « Refuser », ou le lien « Gérer les cookies » du pied de page (menu « Gérer la mesure d'audience » dans `/admin`, qui rouvre le bandeau), se font **sans rechargement** et s'appliquent aux autres onglets ouverts, même si Matomo était déjà chargé (consentement retiré par l'API de Matomo, cookies effacés).
+- **Données non transmises** : les liens `mailto:` et `tel:` ne sont jamais transmis à Matomo. Dans `/admin`, il n'y a **pas de suivi des liens**.
+- **Cookies Matomo** : `_pk_id` et `_pk_ref` durent 6 mois ; `_pk_ses` dure 30 minutes.
 
 ### Contrôles après déploiement
 
@@ -319,12 +327,16 @@ Dans un navigateur en navigation privée, avec les outils de développement (ong
 
 1. **Bandeau visible, rien envoyé avant l'accord** : le bandeau « mesure d'audience » apparaît en bas de page. L'onglet Réseau ne contient **aucune** requête vers `matomo.cf2m.tech` (ni `matomo.js`, ni `matomo.php`), et aucun cookie `_pk_*` n'est posé.
 2. **Accord** : cliquer sur « Accepter ». Les requêtes vers `matomo.cf2m.tech` apparaissent (`matomo.js`, puis `matomo.php`). La visite est visible dans Matomo (site n° 4) après quelques minutes.
-3. **Refus et retrait** : depuis un navigateur neuf, cliquer sur « Refuser » : aucune requête vers Matomo. Après un accord, le lien « Gérer les cookies » du pied de page (ou « Gérer la mesure d'audience » dans le menu du back-office) rouvre le bandeau. Un refus alors choisi recharge la page, et les requêtes vers Matomo cessent ; les cookies `_pk_*` sont effacés.
+3. **Refus et retrait** : depuis un navigateur neuf, cliquer sur « Refuser » : aucune requête vers Matomo. Après un accord, le lien « Gérer les cookies » du pied de page rouvre le bandeau ; un refus alors choisi arrête les requêtes vers Matomo sans rechargement, dans tous les onglets ouverts ; les cookies `_pk_*` sont effacés.
 4. **Politique de contenu** : l'origine de Matomo doit figurer dans la CSP, dans `script-src`, `connect-src` et `img-src` :
    ```bash
    curl -sI https://laetitia.cf2m.tech/ | grep -i content-security-policy
    ```
    La ligne doit contenir `https://matomo.cf2m.tech`. Sans suivi actif, cette origine est absente.
+
+### Tests JavaScript
+
+Les modules de la mesure ont des tests hors navigateur : `sh tests/Js/lancer.sh`, depuis la racine du dépôt (Docker requis ; Node tourne dans un conteneur jetable). **Ils ne sont pas encore lancés par la CI.**
 
 ### Réglages à obtenir du CF2M
 
@@ -332,11 +344,11 @@ Ces points relèvent de l'administrateur de Matomo (CF2M) ; à confirmer par éc
 
 - **anonymisation des adresses IP** sur au moins 2 octets ;
 - **durée de conservation** des journaux de visite : **à définir** avec le CF2M ;
-- **extensions** HeatmapSessionRecording, FormAnalytics et MediaAnalytics : à **désactiver côté site** (aucun enregistrement de session, de formulaire ni de média) ; à confirmer par le CF2M pour le site n° 4 ;
+- **extensions** HeatmapSessionRecording, FormAnalytics et MediaAnalytics : à **désactiver côté site** (aucun enregistrement de session, de formulaire ni de média) ; **à confirmer par le CF2M** : les noms exacts des commandes FormAnalytics et MediaAnalytics, et la liste complète des extensions actives sur le site n° 4 ;
 - **origine du site n° 4** fixée à `https://laetitia.cf2m.tech` ;
 - **contrat de sous-traitance** entre l'éditrice et le CF2M : **à établir**.
 
-> **Rappel.** La page « Données personnelles » (`templates/legal/donnees_personnelles.{fr,en,ja}.html.twig`) décrit ces réglages : durée de conservation, anonymisation, hébergeur de Matomo. Tout changement de l'un d'eux exige de mettre à jour les trois gabarits **avant** le changement, comme pour les sauvegardes (§ 4).
+> **Rappel.** La page « Données personnelles » (`templates/legal/donnees_personnelles.{fr,en,ja}.html.twig`) décrit ces réglages : durée de conservation, anonymisation, hébergeur de Matomo, durée des cookies. Tout changement de l'un d'eux exige de mettre à jour les trois gabarits **avant** le changement, comme pour les sauvegardes (§ 4).
 
 ---
 
@@ -414,4 +426,4 @@ Consulter les journaux de `worker` (consommation de la file `async`). Les échec
 - **Volume Backups** : une sauvegarde par nuit, 7 conservées (à régler dans Dokploy, étape 9) ; **prestataire de stockage S3** : non encore choisi ; **procédure de restauration** : à éprouver.
 - **Fuseau des Schedules** : à vérifier dans Dokploy.
 - **Réseau réel après « Isolated Deployment »** : à confirmer par le contrôle de l'étape 7.
-- **Mesure d'audience (§ 5)** : durée de conservation des journaux Matomo, contrat de sous-traitance avec le CF2M, confirmation de l'anonymisation des IP et de la désactivation des extensions d'enregistrement ; alignement de `deploiement/dokploy/compose.yaml` et de `env.exemple` sur le comportement décrit au § 5 (désactivation par valeur vide ou invalide : à vérifier avant le déploiement).
+- **Mesure d'audience (§ 5)** : durée de conservation des journaux Matomo, contrat de sous-traitance avec le CF2M, et réponses du CF2M listées au § 5 (anonymisation des IP, extensions actives sur le site n° 4).

@@ -3,7 +3,7 @@
 [Retour à l'accueil](../../../README.md)
 
 - **Date :** 2026-12-16
-- **Statut :** acceptée le 2026-12-16 par l'utilisatrice (décisions des § 1 à § 7, audit du 2026-12-16 compris : M1 accepté avec atténuations, M2, M3 et B1 à B10 à corriger)
+- **Statut :** acceptée le 2026-12-16 par l'utilisatrice (décisions des § 1 à § 7, audit du 2026-12-16 compris : M1 accepté avec atténuations, M2, M3 et B1 à B10 à corriger) ; amendée le 2026-12-16 (amendement 1 : écarts de l'implémentation)
 - **Auteur :** agent `architecte`
 - **Liens :** ADR 0008 (CSP par nonce ; amendement 1 qui renvoie ici), 0010 (langues fr/en/ja, back-office en français seulement), 0014 (préproduction Dokploy du CF2M, `deploiement/dokploy/compose.yaml`) ; `src/Mesure/`, `assets/mesure/`, `templates/mesure/`, `assets/styles/mesure.css`, `src/Controller/Admin/DashboardController.php`, `templates/legal/donnees_personnelles.{fr,en,ja}.html.twig`, `.env`, `config/services.yaml` ; tests `tests/Unit/Mesure/`, `tests/Functional/Mesure/`, `tests/Js/mesure.test.mjs`
 
@@ -148,3 +148,20 @@ Aucune migration ; aucun changement du workflow `order_process`, de ses événem
 - Démarches et réponses du CF2M (§ 7), et attitude si le contrat de sous-traitance ou l'anonymisation IP ne sont pas obtenus (maintien, passage à la mesure sans cookies ou arrêt).
 - Relecture des textes du bandeau et de la page « Données personnelles » en anglais et en japonais.
 - Mesure éventuelle sur une future production (hors préproduction) : non décidée.
+
+## Amendements
+
+### Amendement 1 — Écarts de l'implémentation (2026-12-16)
+
+Constatés par `dev-symfony` à la fin des correctifs de l'audit. Ils l'emportent sur le texte des paragraphes cités.
+
+1. **Journalisation (§ 1).** Une configuration mal formée est journalisée au niveau **`error`**, et non en avertissement, **une seule fois par processus**. Une valeur vide ne journalise rien. **Raison :** en production, le gestionnaire `fingers_crossed` (`action_level: error`) jette les niveaux inférieurs ; un avertissement serait perdu, et la désactivation passerait inaperçue.
+2. **Liens sortants (§ 4).** Quand la cible d'un lien sortant ou d'un téléchargement ne commence pas par `https://` (`mailto:`, `tel:`, `http:`, `ftp:`…), **toute la requête est neutralisée** (`rec=0`). Une cible `https://` est réduite à **son origine et son chemin**. Les liens `mailto:` et `tel:` portent en plus la classe **`matomo_ignore`**. **Raison :** retirer seulement le paramètre du lien transformerait la requête en **page vue factice** ; la classe `matomo_ignore` empêche Matomo de traiter ces liens dès le départ.
+3. **Retrait du consentement dans le back-office (§ 2).** L'entrée de menu « Gérer la mesure d'audience » est repérée par la **classe `mesure-gerer`**, et non par l'attribut `data-mesure-gerer`. **Raison :** EasyAdmin n'accepte pas d'attribut `data-*` sur une entrée `MenuItem::linkToUrl()`.
+4. **Tests JavaScript (§ 9).** Il s'agit d'un script **`node:assert`**, lancé par **`sh tests/Js/lancer.sh`** dans un conteneur `node:22-alpine` jetable, et non par `node --test`. Ce script **ne tourne pas encore en CI**. **Raison :** il ne demande aucune dépendance et aucun lanceur de test. L'intégration à la CI est reportée : l'utilisatrice l'ajoutera dans une autre session.
+5. **Liens retenus (§ 4).** C'est **Matomo qui décide** de ce qui est un lien sortant ou un téléchargement. Le filtre accepte tout lien `https://` qu'il envoie, **téléchargements du site compris**. Le § 4 disait « vers une autre origine » seulement. **Raison :** reproduire la classification de Matomo serait fragile. Les cibles sont de toute façon réduites à leur origine et leur chemin (point 2), sans requête ni jeton.
+
+**Réserves :**
+
+- **Noms des commandes de désactivation (§ 5).** Seul `HeatmapSessionRecording::disable` est confirmé par la documentation de Matomo. `FormAnalytics::disableFormAnalytics` et `MediaAnalytics::disableMediaAnalytics` restent **à confirmer**, auprès du CF2M ou dans la documentation. Le `matomo.js` du CF2M ignore une commande inconnue sans erreur : un nom faux laisserait l'extension active, en silence. La confirmation écrite des extensions actives (§ 7, point 3) reste donc indispensable.
+- **Cookie `mtm_consent_removed`.** `forgetConsentGiven` pose ce cookie, mais il est **effacé aussitôt après** par l'effacement des cookies du refus. Il n'est donc pas listé dans la page légale. Si cet effacement change un jour, il faudra l'ajouter au tableau des cookies.

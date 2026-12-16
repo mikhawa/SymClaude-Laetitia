@@ -83,7 +83,12 @@ final class MesureAudience
             return false;
         }
 
-        return !isset($parties['port']) || ($parties['port'] >= 1 && $parties['port'] <= 65535);
+        // Port lu dans le texte (le motif garantit 1 à 5 chiffres) : de 1 à 65535, comme l'exige l'ADR 0015.
+        if (1 === preg_match('#\A[^/]*:(\d{1,5})(?:/|\z)#', substr($url, \strlen('https://')), $port)) {
+            return (int) $port[1] >= 1 && (int) $port[1] <= 65535;
+        }
+
+        return true;
     }
 
     public function estActive(): bool
