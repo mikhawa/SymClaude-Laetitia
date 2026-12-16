@@ -2,6 +2,7 @@
 
 - **Date** : 2026-12-16 11:59
 - **Branche** : preprod
+- **Complétée** : 2026-12-16 12:24 (pages légales adaptées à la variante Dokploy, guide complété)
 
 ## Agents intervenus
 
@@ -16,12 +17,16 @@
 | verificateur | haiku (Claude Haiku 5.5) | OK (mêmes contrôles + `nginx -t` des gabarits derrière Traefik) |
 | architecte | opus (Claude Opus 5.5) | ADR 0014 créé (une seconde topologie plutôt que huit amendements) ; amendement 13 de l'ADR 0009 ; ligne « Décisions » de la mémoire |
 | redacteur-docs | haiku (Claude Haiku 5.5) | Guide `docs/devops/dokploy-preprod.md` et renvois ; incohérences signalées (pages légales, commentaire Mailpit, messages de l'entrypoint) |
+| session principale | opus (Claude Opus 5.5) | Choix de l'utilisatrice pour les pages légales (sauvegardes chaque nuit, 7 conservées ; prestataire non encore choisi) |
+| dev-symfony | sonnet (Sonnet 5.5) | Pages « Données personnelles » (fr, en, ja) conditionnées par `MAILER_CAPTURE` et `SAUVEGARDES` ; test `PreproductionDokployTest` ; 131 tests `Legal` + `Architecture` verts |
+| redacteur-docs | haiku (Claude Haiku 5.5) | Guide Dokploy : `SAUVEGARDES`, textes légaux, réglage obligatoire des Volume Backups, contrôle de `/donnees-personnelles` ; renvoi dans `vps-preprod.md` |
+| verificateur | haiku (Claude Haiku 5.5) | OK : lints (traductions comprises), PHPStan, PHP-CS-Fixer, entrypoint, Compose, **suite complète 1506 tests verts** (sur `e3de878`) |
 
 **Échecs et reprises** :
 - Premier essai local : l'image php ne démarrait pas (`entrypoint-prod: executable file not found`, fichier en `100644` dans git depuis sa création), et Mailpit ne démarrait pas en lecture seule. `devops` a ajouté `COPY --chmod=755` et un tmpfs `/tmp`.
 - La première version faisait confiance aux `X-Forwarded-*` (`TRUSTED_PROXIES=private_ranges`) et exposait Mailpit à Traefik. L'audit a relevé ces deux points, que `devops` a repris.
 - Après le second passage de `verificateur`, la session principale a corrigé deux textes : un commentaire de `compose.dokploy.yaml` et des messages de l'entrypoint. Le test de l'entrypoint (15 cas) et la validation Compose (fake et stripe) ont été relancés : OK.
-- L'utilisatrice a committé au fil de l'eau (`202b07d`, `2430abd`, `a199490`, `10904f0`).
+- L'utilisatrice a committé au fil de l'eau (`202b07d`, `2430abd`, `a199490`, `10904f0`, puis `e3de878` avant la dernière vérification, qui porte donc exactement sur ce commit).
 
 ## Fichier(s) modifié(s)
 
@@ -43,6 +48,13 @@
 - `docs/architecture/overview.md` — modifié
 - `README.md` — modifié
 - `.claude/MEMORY.md` — modifié
+- `templates/legal/donnees_personnelles.fr.html.twig` — modifié
+- `templates/legal/donnees_personnelles.en.html.twig` — modifié
+- `templates/legal/donnees_personnelles.ja.html.twig` — modifié
+- `config/services.yaml` — modifié
+- `config/packages/twig.yaml` — modifié
+- `.env` — modifié
+- `tests/Functional/Legal/PreproductionDokployTest.php` — créé
 - `documentation-dev/2026-12-16_11-59_Preproduction-Dokploy-CF2M.md` — créé
 
 ## Résumé des changements
@@ -68,6 +80,9 @@
   - Le test `scripts/tester-entrypoint-prod.sh` (15 cas) est lancé par la CI.
 - **CI** : `compose.dokploy.yaml` est validé avec la passerelle fake et avec stripe.
 - **Entrypoint exécutable** : `COPY --chmod=755` dans le `Dockerfile`, et mode `100755` dans git.
+- **Pages légales adaptées à la variante Dokploy**, avec un paramètre par fait. Les globales Twig `emails_captures` et `sauvegardes` viennent des paramètres `app.legal.*`. Défauts dans `.env` : `MAILER_CAPTURE=0`, `SAUVEGARDES=restic`, donc le dev et la variante VPS sont inchangés. `compose.dokploy.yaml` fixe `MAILER_CAPTURE: "1"` et `SAUVEGARDES: dokploy`.
+  - Emails : « aucun fournisseur d'envoi d'emails ». Les emails sont retenus dans une boîte de test réservée à l'administratrice, en mémoire, 500 au plus. L'adresse est confirmée à la main, et un compte non confirmé est supprimé à 7 jours. « Un email vous en informe » est retiré pour les commandes non payées.
+  - Sauvegardes : chiffrées chaque nuit hors du serveur, 7 conservées, prestataire non encore choisi.
 - **Documentation** : guide Dokploy pas à pas (DNS, Environment, Isolated Deployment, deux domaines HTTPS sur nginx:80, installation, contrôles, Schedules, Volume Backups, mise à jour), renvois dans les autres documents, ADR 0014.
 
 ## Raison
@@ -76,7 +91,7 @@ L'utilisatrice met la préproduction en ligne sur le Dokploy du CF2M, à https:/
 
 ## Vérification
 
-`verificateur` : **OK**, deux fois (avant et après les correctifs de l'audit).
+`verificateur` : **OK**, trois fois. La dernière fois (pages légales), suite complète en quatre blocs : **1506 tests verts** (180 + 544 + 298 + 484), traductions complètes en en et ja, paramètres `app.legal.*` résolus. Les deux premières fois (avant et après les correctifs de l'audit) :
 - Contrôles : lints, PHPStan, PHP-CS-Fixer, test de l'entrypoint, validation Compose fake et stripe des trois fichiers, `nginx -t` des gabarits derrière Traefik, YAML du workflow.
 - PHPUnit n'a pas été lancé : aucun code applicatif n'a changé.
 - Les deux corrections de texte faites ensuite (commentaire, messages) ont été revérifiées par la session principale : `sh -n`, test de l'entrypoint en 15 cas OK, `config -q` fake et stripe OK.
@@ -88,9 +103,8 @@ Non testé, car hors de portée de Claude : Traefik et Dokploy réels, Isolated 
 - **Images** : fusionner dans `main`, puis attendre le job `image`. Les images php et nginx ont changé, et l'image php publiée jusqu'ici était probablement inutilisable (entrypoint non exécutable).
 - **DNS** : créer `laetitia.cf2m.tech` et `mailpit-laetitia.cf2m.tech`.
 - **Mentions légales** : saisir `HEBERGEUR_ADRESSE` (CF2M) dans l'onglet Environment.
-- **Pages légales à mettre à jour** (`templates/legal/donnees_personnelles.*`) :
-  - elles décrivent un fournisseur d'envoi d'emails et des sauvegardes restic ;
-  - en préproduction Dokploy, il y a Mailpit et les Volume Backups.
+- **Relire les nouveaux textes légaux** (français, anglais britannique) ; le japonais reste « non relu ».
+- **Volume Backups** : à régler sur une sauvegarde par nuit, 7 conservées, sur une destination S3 chiffrée côté serveur, sinon la page « Données personnelles » devient inexacte. Changer ces réglages ou nommer un prestataire impose de modifier les gabarits.
 - **Validation manuelle des comptes** : la purge des comptes non confirmés à 7 jours supprimera ceux que personne n'a validés en back-office. Il faut aussi décider comment prévenir les visiteuses.
 - **À observer au premier déploiement** :
   - le `.env` que Dokploy écrit à la racine remplace le `.env` du dépôt dans le clone : sans effet sur les images, à confirmer ;
@@ -109,5 +123,5 @@ Non testé, car hors de portée de Claude : Traefik et Dokploy réels, Isolated 
 ## Message de commit proposé
 
 ```
-feat: préproduction sur le Dokploy du CF2M (ADR 0014) : compose Dokploy, nginx derrière Traefik sans confiance aux X-Forwarded-*, Mailpit sur sous-domaine, garde-fous de l'entrypoint, entrypoint exécutable, documentation
+feat: préproduction sur le Dokploy du CF2M (ADR 0014) : compose Dokploy, nginx derrière Traefik sans confiance aux X-Forwarded-*, Mailpit sur sous-domaine, garde-fous de l'entrypoint, entrypoint exécutable, pages légales selon la variante, documentation
 ```
