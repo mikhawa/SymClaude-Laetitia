@@ -75,8 +75,8 @@ final class DashboardController extends AbstractDashboardController
         yield MenuItem::linkTo(UserCrudController::class, 'Comptes', 'fa fa-users');
         yield MenuItem::section();
         if ($this->mesure->estActive()) {
-            // Retrait du consentement : rouvre le bandeau (assets/mesure/demarrage.js).
-            yield MenuItem::linkToUrl('Gérer la mesure d\'audience', 'fa fa-chart-simple', '#')->setHtmlAttribute('data-mesure-gerer', 'oui');
+            // Retrait du consentement : rouvre le bandeau (classe `mesure-gerer`, lue par assets/mesure/demarrage.js ; EasyAdmin n'offre pas d'attribut data-* sur ce type d'entrée).
+            yield MenuItem::linkToUrl('Gérer la mesure d\'audience', 'fa fa-chart-simple', '#')->setCssClass('mesure-gerer');
         }
         yield MenuItem::linkToRoute('Retour au site', 'fa fa-arrow-left', 'app_catalogue');
     }

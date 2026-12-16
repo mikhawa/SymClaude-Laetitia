@@ -40,9 +40,12 @@ function nettoyerSegments(segments) {
         const segment = resultat[i];
         const precedent = i > debut ? segments[i - 1] : '';
 
+        if (UUID.test(segment) && precedent === 'piano') {
+            continue; // fiche publique d'un piano : identifiant sans caractère secret, utile aux statistiques
+        }
         if (racine === 'mot-de-passe-oublie' && precedent === 'reinitialiser' && segment !== '') {
             resultat[i] = MARQUEUR_JETON;
-        } else if (UUID.test(segment) && precedent !== 'piano') {
+        } else if (UUID.test(segment)) {
             resultat[i] = MARQUEUR_IDENTIFIANT;
         } else if (racine === 'admin' && IDENTIFIANT_ADMIN.test(segment)) {
             resultat[i] = MARQUEUR_IDENTIFIANT;

@@ -13,6 +13,9 @@ import { nettoyerReferent, nettoyerUrl, titreAnonymise } from './nettoyage.js';
 import { ecrireChoix, lireChoix } from './consentement.js';
 import { chargerMatomo, effacerCookies, estCharge, suivrePage } from './matomo.js';
 
+/** Pied de page du site public (attribut) ou entrée de menu du back-office (classe posée par EasyAdmin). */
+const SELECTEUR_GERER = '[data-mesure-gerer], .mesure-gerer';
+
 const meta = document.querySelector('meta[name="mesure-audience"]');
 
 if (meta !== null) {
@@ -80,7 +83,7 @@ if (meta !== null) {
             // Matomo, déjà chargé, ne peut pas être déchargé : une page neuve (GET) l'empêche de poursuivre.
             window.location.replace(window.location.href);
         } else {
-            const gerer = document.querySelector('[data-mesure-gerer]');
+            const gerer = document.querySelector(SELECTEUR_GERER);
             if (gerer !== null) {
                 gerer.focus();
             }
@@ -96,7 +99,7 @@ if (meta !== null) {
 
             return;
         }
-        if (cible?.closest('[data-mesure-gerer]')) {
+        if (cible?.closest(SELECTEUR_GERER)) {
             evenement.preventDefault();
             afficher(true);
         }
