@@ -2,7 +2,7 @@
 
 [Retour à l'accueil](../../README.md)
 
-Cette page décrit la stack Docker de développement (`compose.yaml`) et les images construites à partir du `Dockerfile` à la racine. La préproduction (fichier `compose.prod.yaml`, images de production, sauvegardes) est décrite dans [vps-preprod.md](vps-preprod.md) ; la variante Dokploy (`compose.dokploy.yaml`, Traefik) l'est dans [dokploy-preprod.md](dokploy-preprod.md).
+Cette page décrit la stack Docker de développement (`compose.yaml`) et les images construites à partir du `Dockerfile` à la racine. La préproduction (fichier `compose.prod.yaml`, images de production, sauvegardes) est décrite dans [vps-preprod.md](vps-preprod.md) ; la variante Dokploy (`deploiement/dokploy/compose.yaml`, Traefik) l'est dans [dokploy-preprod.md](dokploy-preprod.md).
 
 Les commandes se lancent depuis WSL, dans le dossier du clone (exemple : `~/SymClaude`).
 

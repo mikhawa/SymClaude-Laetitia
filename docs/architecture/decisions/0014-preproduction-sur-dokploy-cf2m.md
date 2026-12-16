@@ -5,7 +5,7 @@
 - **Date :** 2026-12-16
 - **Statut :** acceptée le 2026-12-16 par l'utilisatrice (décisions du § 2 à § 9, audit court du 2026-12-16 compris)
 - **Auteur :** agent `architecte`
-- **Liens :** ADR 0008 (CSP, HSTS, en-têtes), **0009** (préproduction sur VPS : image, entrypoint, limites de la démo, durcissements ; amendement 13 qui renvoie ici), 0007 (back-office : action « marquer l'email vérifié »), 0013 (`PAYMENT_GATEWAY`, `fake` par défaut) ; `compose.dokploy.yaml`, `dokploy.env.exemple`, `docker/nginx/prod-proxy/`, `docker/php/entrypoint-prod.sh`, `Dockerfile`, `.github/workflows/ci.yml` ; `docs/devops/vps-preprod.md`
+- **Liens :** ADR 0008 (CSP, HSTS, en-têtes), **0009** (préproduction sur VPS : image, entrypoint, limites de la démo, durcissements ; amendement 13 qui renvoie ici), 0007 (back-office : action « marquer l'email vérifié »), 0013 (`PAYMENT_GATEWAY`, `fake` par défaut) ; `deploiement/dokploy/compose.yaml`, `deploiement/dokploy/env.exemple`, `docker/nginx/prod-proxy/`, `docker/php/entrypoint-prod.sh`, `Dockerfile`, `.github/workflows/ci.yml` ; `docs/devops/vps-preprod.md`
 
 ## Contexte
 
@@ -26,7 +26,7 @@ Le travail a été fait sur la branche `preprod` (commits `202b07d` à `10904f0`
 
 ### 1. Hébergement : Dokploy du CF2M, TLS par Traefik
 
-- Préproduction publique à **https://laetitia.cf2m.tech/**, application Dokploy de type « Compose », fichier **`compose.dokploy.yaml`** (autonome, dérivé de `compose.prod.yaml`).
+- Préproduction publique à **https://laetitia.cf2m.tech/**, application Dokploy de type « Compose », fichier **`deploiement/dokploy/compose.yaml`** (autonome, dérivé de `compose.prod.yaml`).
 - **Traefik termine TLS** avec Let's Encrypt (onglet « Domains » : service `nginx`, port 80, HTTPS activé). nginx écoute en **HTTP clair** sur le port 80, **sans port publié**, avec les gabarits de `docker/nginx/prod-proxy/` (sélectionnés par `NGINX_ENVSUBST_TEMPLATE_DIR=/etc/nginx/templates-proxy` ; l'image garde aussi les gabarits TLS de la variante VPS). Hôte inconnu : `444`. HSTS toujours envoyé (`NGINX_HSTS`, 300 s puis un an, jamais `preload`).
 - **La variante VPS est conservée sans changement** : `compose.prod.yaml`, certbot, `scripts/deployer.sh`, `scripts/sauvegarder.sh` (restic), `scripts/crontab.exemple`. Les deux variantes partagent les mêmes images.
 - **Raison :** un serveur disponible tout de suite, sans coût, avec TLS automatique ; la variante VPS reste prête si l'hébergement change.
@@ -34,13 +34,13 @@ Le travail a été fait sur la branche `preprod` (commits `202b07d` à `10904f0`
 ### 2. Images : GHCR, par étiquette seule
 
 - Images construites et publiées par la CI sur GHCR (`php-<sha>`, `nginx-<sha>`, branche `main`), comme pour la variante VPS. Dokploy les désigne par **`IMAGE` + `IMAGE_TAG`** (SHA complet du commit de `main`) ; `DIGEST_PHP` et `DIGEST_NGINX` (`@sha256:…`) sont **facultatifs** et vides par défaut.
-- Dokploy lit `compose.dokploy.yaml` sur la branche **`main`**. Mise à jour : vérifier que le job `image` de la CI est vert, changer `IMAGE_TAG`, « Redeploy ».
+- Dokploy lit `deploiement/dokploy/compose.yaml` sur la branche **`main`**. Mise à jour : vérifier que le job `image` de la CI est vert, changer `IMAGE_TAG`, « Redeploy ».
 - **Risque accepté par l'utilisatrice** (point bas de l'audit) : une personne ayant le droit de publier sur le paquet GHCR peut déplacer une étiquette ; un redéploiement ou un redémarrage avec retéléchargement prendrait alors l'image réécrite. La variante VPS garde le déploiement par digest (ADR 0009, amendement 4). **Raison :** relever et recopier deux digests à chaque mise à jour, à la main dans une interface web, est une source d'erreur pour un démonstrateur ; les droits de publication sur GHCR sont limités au job `image` de `main`.
 
 ### 3. Emails : Mailpit dans la pile, confirmation manuelle
 
-- Service **`mailpit`** (`axllent/mailpit:v1.35.0@sha256:…`) dans la pile : les emails sont **capturés, jamais envoyés**. Messages en mémoire seulement (tmpfs, 500 au plus), perdus au redémarrage. `MAILER_DSN=smtp://mailpit:1025` fixé par `compose.dokploy.yaml`.
-- **Garde-fou de l'entrypoint** : `MAILER_CAPTURE=1` (posé uniquement par `compose.dokploy.yaml`) autorise **le seul DSN exact `smtp://mailpit:1025`** ; hors de ce mode, un DSN qui vise `mailpit` reste refusé, de même que `mailer:1025` et `localhost`.
+- Service **`mailpit`** (`axllent/mailpit:v1.35.0@sha256:…`) dans la pile : les emails sont **capturés, jamais envoyés**. Messages en mémoire seulement (tmpfs, 500 au plus), perdus au redémarrage. `MAILER_DSN=smtp://mailpit:1025` fixé par `deploiement/dokploy/compose.yaml`.
+- **Garde-fou de l'entrypoint** : `MAILER_CAPTURE=1` (posé uniquement par `deploiement/dokploy/compose.yaml`) autorise **le seul DSN exact `smtp://mailpit:1025`** ; hors de ce mode, un DSN qui vise `mailpit` reste refusé, de même que `mailer:1025` et `localhost`.
 - **Conséquence acceptée :** les visiteuses ne reçoivent jamais l'email de confirmation ; or un email non confirmé bloque la commande (ADR 0006). La confirmation se fait **à la main en back-office** (action « marquer l'email vérifié », ADR 0007). Les liens de réinitialisation de mot de passe ne parviennent pas non plus aux visiteuses.
 - **Écart à l'ADR 0009** : son § 6 et ses « Alternatives écartées » rejetaient Mailpit en préproduction pour cette raison même ; l'utilisatrice l'accepte pour cette variante, faute de fournisseur SMTP. Le passage à un vrai SMTP plus tard = retirer `MAILER_CAPTURE` et `mailpit`, fournir `MAILER_DSN` (aucun changement de code).
 - **Raison :** aucun fournisseur choisi ; pas d'envoi réel d'emails depuis un serveur de formation partagé.
@@ -79,7 +79,7 @@ Constat de l'audit : les autres applications du serveur partagent le réseau de 
 
 ### 8. Secrets et configuration (B4)
 
-- Toutes les variables viennent de l'onglet « Environment » (modèle versionné : `dokploy.env.exemple`, sans aucun vrai secret) ; `compose.dokploy.yaml` ne transmet à chaque conteneur que ce dont il a besoin (MariaDB ne voit pas `APP_SECRET`, l'application ne voit pas le mot de passe root). `APP_ENV=prod`, `APP_DEBUG=0`, `DEMO_BANDEAU=1`, `TRUSTED_PROXIES` vide, `MAILER_DSN`, `MAILER_CAPTURE` et `DEFAULT_URI=https://${DOMAINE}` sont **fixés** par le fichier, non modifiables dans l'interface.
+- Toutes les variables viennent de l'onglet « Environment » (modèle versionné : `deploiement/dokploy/env.exemple`, sans aucun vrai secret) ; `deploiement/dokploy/compose.yaml` ne transmet à chaque conteneur que ce dont il a besoin (MariaDB ne voit pas `APP_SECRET`, l'application ne voit pas le mot de passe root). `APP_ENV=prod`, `APP_DEBUG=0`, `DEMO_BANDEAU=1`, `TRUSTED_PROXIES` vide, `MAILER_DSN`, `MAILER_CAPTURE` et `DEFAULT_URI=https://${DOMAINE}` sont **fixés** par le fichier, non modifiables dans l'interface.
 - **Correctif B4 :** `DATABASE_URL` est construite par le Compose avec `MARIADB_PASSWORD` **sans encodage** ; ce mot de passe doit être **hexadécimal** (`openssl rand -hex 24`), et **l'entrypoint refuse de démarrer** si le mot de passe de `DATABASE_URL` contient un caractère à encoder (contrôle valable aussi pour la variante VPS).
 - **Risque accepté :** l'onglet Environment est écrit **en clair** dans un fichier sur le serveur partagé, lisible par ses administrateurs (CF2M).
 
@@ -94,7 +94,7 @@ Aucune migration, aucun changement du workflow `order_process` ni de ses événe
 
 ## Conséquences
 
-- Deux variantes de préproduction à tenir à jour : toute évolution de `compose.prod.yaml` (nouveau service, variable, volume) ou de `docker/nginx/prod/` doit être reportée dans `compose.dokploy.yaml` ou `docker/nginx/prod-proxy/`, et inversement. La CI valide les deux fichiers Compose (valeurs factices).
+- Deux variantes de préproduction à tenir à jour : toute évolution de `compose.prod.yaml` (nouveau service, variable, volume) ou de `docker/nginx/prod/` doit être reportée dans `deploiement/dokploy/compose.yaml` ou `docker/nginx/prod-proxy/`, et inversement. La CI valide les deux fichiers Compose (valeurs factices).
 - Le parcours d'achat public exige une intervention de l'administratrice (validation de l'email) ; à annoncer sur le site ou dans la documentation de la démo si nécessaire (choix produit, non tranché ici).
 - Mailpit contient des données personnelles de démonstration (adresses, liens à usage unique) : accès réservé, messages volatils.
 - La sécurité des limiteurs (connexion, inscription, commandes) repose désormais sur l'isolation Dokploy et sur Traefik ; l'« Isolated Deployment » est un point de contrôle de chaque déploiement.
@@ -118,3 +118,4 @@ Aucune migration, aucun changement du workflow `order_process` ni de ses événe
 - Information des visiteuses sur la validation manuelle de leur compte (bandeau, texte d'inscription) ou passage ultérieur à un SMTP.
 - Adresse de l'hébergeur CF2M pour les mentions légales (à fournir par l'utilisatrice).
 - Activation de Stripe en mode test sur cette préproduction (ADR 0013, reste `fake` par défaut).
+- **Réseau du worker** : `worker` est aussi sur `web` (`networks: [web, donnees, courrier]`), comme dans `compose.prod.yaml`. Les réseaux `donnees` et `courrier` sont internes : sans `web`, il n'aurait aucune sortie, alors qu'il relit le PaymentIntent puis capture ou rembourse par l'API Stripe (`ConsumeRemoteEventMessage`, `PAYMENT_GATEWAY=stripe`). `php` (déjà sur `web`) garde sa sortie pour `NotCompromisedPassword` (HIBP) ; `migrations` n'a besoin que de la base.

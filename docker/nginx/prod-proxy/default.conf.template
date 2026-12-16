@@ -1,12 +1,12 @@
 # nginx de production DERRIÈRE UN PROXY INVERSE (Dokploy : Traefik termine TLS et Let's Encrypt). Gabarit sélectionné
-# par NGINX_ENVSUBST_TEMPLATE_DIR=/etc/nginx/templates-proxy (compose.dokploy.yaml) ; l'image garde aussi les gabarits
+# par NGINX_ENVSUBST_TEMPLATE_DIR=/etc/nginx/templates-proxy (deploiement/dokploy/compose.yaml) ; l'image garde aussi les gabarits
 # TLS de docker/nginx/prod/ (compose.prod.yaml), non chargés ici.
 # Ce nginx écoute en CLAIR sur le port 80, sans redirection ni TLS : Traefik s'en charge. Il n'est joignable que par les
 # réseaux Docker (aucun port publié).
 #   DOMAINE     nom de domaine public (ex. laetitia.cf2m.tech) : seul hôte servi
 #   NGINX_HSTS  valeur de Strict-Transport-Security (le site n'est servi qu'en HTTPS par Traefik : toujours envoyée), voir en-tetes.inc
 #   MAILPIT_DOMAINE  sous-domaine de l'interface Mailpit (origine distincte de la boutique), proxifié vers mailpit:8025
-# Substitution : filtre NGINX_ENVSUBST_FILTER (compose.dokploy.yaml) ; les variables nginx ($uri, $host...) ne sont pas touchées.
+# Substitution : filtre NGINX_ENVSUBST_FILTER (deploiement/dokploy/compose.yaml) ; les variables nginx ($uri, $host...) ne sont pas touchées.
 
 # Journal d'accès sans chaîne de requête (jetons de vérification d'email : ?signature=...&token=...) :
 # $uri n'en contient pas. Le segment de jeton de la réinitialisation de mot de passe est masqué.

@@ -11,9 +11,9 @@ Guide d'installation, de déploiement et d'exploitation de la préproduction pub
 | Variante | Serveur | Fichiers | Guide |
 |----------|---------|----------|-------|
 | **A. VPS dédié** (ce document) | VPS commandé, nginx publie 80 et 443, TLS par certbot | `compose.prod.yaml`, `scripts/` (`deployer.sh`, `sauvegarder.sh`), restic | ce document |
-| **B. Dokploy (serveur de formation CF2M)** | Serveur partagé, Traefik termine le TLS (Let's Encrypt) | `compose.dokploy.yaml`, `docker/nginx/prod-proxy/`, `dokploy.env.exemple` | [dokploy-preprod.md](dokploy-preprod.md) |
+| **B. Dokploy (serveur de formation CF2M)** | Serveur partagé, Traefik termine le TLS (Let's Encrypt) | `deploiement/dokploy/compose.yaml`, `docker/nginx/prod-proxy/`, `deploiement/dokploy/env.exemple` | [dokploy-preprod.md](dokploy-preprod.md) |
 
-La variante B n'utilise ni `scripts/deployer.sh` ni restic : ses sauvegardes sont les Volume Backups de Dokploy, et ses tâches planifiées sont les Schedules de Dokploy. Les paragraphes de ce document sur les scripts, le certificat certbot et la crontab ne s'appliquent pas à la variante B. Les deux variantes partagent les images construites par la CI et les règles de l'application (ADR 0009). La variable `SAUVEGARDES` (`restic` par défaut) n'est fixée à `dokploy` que par `compose.dokploy.yaml` (voir [dokploy-preprod.md](dokploy-preprod.md) § 4).
+La variante B n'utilise ni `scripts/deployer.sh` ni restic : ses sauvegardes sont les Volume Backups de Dokploy, et ses tâches planifiées sont les Schedules de Dokploy. Les paragraphes de ce document sur les scripts, le certificat certbot et la crontab ne s'appliquent pas à la variante B. Les deux variantes partagent les images construites par la CI et les règles de l'application (ADR 0009). La variable `SAUVEGARDES` (`restic` par défaut) n'est fixée à `dokploy` que par `deploiement/dokploy/compose.yaml` (voir [dokploy-preprod.md](dokploy-preprod.md) § 4).
 
 ## Sommaire
 

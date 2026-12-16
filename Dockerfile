@@ -164,7 +164,7 @@ COPY docker/nginx/prod/en-tetes.inc.template /etc/nginx/templates/en-tetes.inc.t
 COPY docker/nginx/prod/fastcgi-symfony.inc /etc/nginx/fastcgi-symfony.inc
 # Variante « derrière un proxy inverse » (Dokploy/Traefik : HTTP clair sur le port 80, sans TLS) : gabarits dans un
 # AUTRE dossier, jamais chargés par défaut. Sélection : NGINX_ENVSUBST_TEMPLATE_DIR=/etc/nginx/templates-proxy
-# (compose.dokploy.yaml). Sans cette variable, rien ne change pour compose.prod.yaml.
+# (deploiement/dokploy/compose.yaml). Sans cette variable, rien ne change pour compose.prod.yaml.
 COPY docker/nginx/prod-proxy/default.conf.template /etc/nginx/templates-proxy/default.conf.template
 COPY docker/nginx/prod-proxy/en-tetes.inc.template /etc/nginx/templates-proxy/en-tetes.inc.template
 COPY docker/nginx/prod-proxy/fastcgi-symfony-proxy.inc /etc/nginx/fastcgi-symfony-proxy.inc

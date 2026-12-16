@@ -10,8 +10,8 @@ Fichiers concernés, tous dans le dépôt :
 
 | Fichier | Rôle |
 |---------|------|
-| `compose.dokploy.yaml` | Stack Compose lue par Dokploy (branche `main`) |
-| `dokploy.env.exemple` | Liste des variables à saisir dans l'onglet « Environment » (modèle, sans secret) |
+| `deploiement/dokploy/compose.yaml` | Stack Compose lue par Dokploy (branche `main`) |
+| `deploiement/dokploy/env.exemple` | Liste des variables à saisir dans l'onglet « Environment » (modèle, sans secret) |
 | `docker/nginx/prod-proxy/` | Gabarits nginx derrière un proxy (HTTP clair, pas de TLS) |
 | `docker/nginx/prod-proxy/fastcgi-symfony-proxy.inc` | Transmission à php-fpm : schéma, port et IP forcés par nginx |
 | `docker/php/entrypoint-prod.sh` | Garde-fou : refus de démarrer avec une configuration incomplète ou de développement |
@@ -50,7 +50,7 @@ flowchart LR
 |---------|-------|------|---------|------------|
 | `nginx` | `<IMAGE>:nginx-<IMAGE_TAG>` | HTTP clair derrière Traefik, fichiers statiques, FastCGI vers `php` | `web`, `courrier_ui`, plus le réseau que Dokploy ajoute pour Traefik | `expose: 80` (aucun port publié) |
 | `php` | `<IMAGE>:php-<IMAGE_TAG>` | php-fpm (sonde `fpm-ping` par `cgi-fcgi`) | `web`, `donnees`, `courrier` | aucune |
-| `worker` | même image que `php` | Envoi des emails et événements Stripe (transport `async`) | `donnees`, `courrier` | aucune |
+| `worker` | même image que `php` | Envoi des emails et événements Stripe (transport `async`) | `web`, `donnees`, `courrier` | aucune |
 | `migrations` | même image que `php` | `doctrine:migrations:migrate`, une fois par déploiement, puis s'arrête (`restart: no`) | `donnees` | aucune |
 | `database` | `mariadb:11.4` (digest épinglé) | Base de données, volume `database_data` | `donnees` | aucune |
 | `mailpit` | `axllent/mailpit:v1.35.0` (digest épinglé) | Capture des emails et interface web (authentifiée) | `courrier`, `courrier_ui` | `expose: 8025` |
@@ -61,7 +61,7 @@ Ordre de démarrage : `database` en bonne santé, puis `migrations` terminé ave
 
 | Réseau | Type | Membres | Rôle |
 |--------|------|---------|------|
-| `web` | ordinaire | `nginx`, `php` | FastCGI nginx vers php |
+| `web` | ordinaire | `nginx`, `php`, `worker` | FastCGI nginx vers php ; sortie vers Internet de `php` (HIBP) et de `worker` (API Stripe) |
 | `donnees` | **interne** (aucune sortie) | `php`, `worker`, `migrations`, `database` | Accès à la base |
 | `courrier` | **interne** | `php`, `worker`, `mailpit` | SMTP vers Mailpit |
 | `courrier_ui` | **interne** | `nginx`, `mailpit` | Interface de Mailpit, sur son sous-domaine |
@@ -105,11 +105,11 @@ Dans Dokploy, créer un projet, puis un service de type **Compose** :
 
 - dépôt Git : `https://github.com/LaetitiaBraun/SymClaude.git` (dépôt public, pas de clé à fournir) ;
 - branche : `main` ;
-- chemin du fichier Compose : `./compose.dokploy.yaml`.
+- chemin du fichier Compose : `./deploiement/dokploy/compose.yaml`.
 
 ### Étape 2 : onglet Environment
 
-Saisir une ligne `CLE=valeur` par variable, sans guillemets ni espace (modèle complet : `dokploy.env.exemple`).
+Saisir une ligne `CLE=valeur` par variable, sans guillemets ni espace (modèle complet : `deploiement/dokploy/env.exemple`).
 
 Générer les secrets (un par variable, sur un poste de confiance) :
 
@@ -137,7 +137,7 @@ openssl rand -hex 16   # mot de passe de l'interface Mailpit (voir MAILPIT_UI_AU
 | `HEBERGEUR_ADRESSE` | adresse du CF2M, **à définir** (vide = la page « Mentions légales » affiche « Hébergeur en cours de sélection ») |
 | `PAYMENT_GATEWAY` | `fake` (paiement simulé ; Stripe n'est pas activé sur cette préproduction) |
 
-Ne **pas** saisir les variables fixées par `compose.dokploy.yaml` : `APP_ENV=prod`, `APP_DEBUG=0`, `DEFAULT_URI`, `DEMO_BANDEAU=1`, `TRUSTED_PROXIES` vide, `MAILER_DSN=smtp://mailpit:1025`, `MAILER_CAPTURE=1`, `SAUVEGARDES=dokploy`. Elles ne sont pas modifiables ici (détail de `MAILER_CAPTURE` et `SAUVEGARDES` : § 4).
+Ne **pas** saisir les variables fixées par `deploiement/dokploy/compose.yaml` : `APP_ENV=prod`, `APP_DEBUG=0`, `DEFAULT_URI`, `DEMO_BANDEAU=1`, `TRUSTED_PROXIES` vide, `MAILER_DSN=smtp://mailpit:1025`, `MAILER_CAPTURE=1`, `SAUVEGARDES=dokploy`. Elles ne sont pas modifiables ici (détail de `MAILER_CAPTURE` et `SAUVEGARDES` : § 4).
 
 Remarques :
 
@@ -214,7 +214,7 @@ docker network ls --format '{{.Name}}' | grep -E 'donnees|courrier'
 docker network inspect <nom-du-reseau> --format '{{.Internal}}'
 ```
 
-Attendu : `nginx` sur `web` et `courrier_ui` (plus le réseau de Traefik) ; `php` sur `web`, `donnees`, `courrier` ; `worker` sur `donnees`, `courrier` ; `database` sur `donnees` seul ; `mailpit` sur `courrier` et `courrier_ui`. Sur le réseau de Traefik, **seul** le conteneur `nginx` de cette application. Si « Isolated Deployment » a créé un réseau propre à l'application, contrôler ce réseau à la place de `dokploy-network`.
+Attendu : `nginx` sur `web` et `courrier_ui` (plus le réseau de Traefik) ; `php` sur `web`, `donnees`, `courrier` ; `worker` sur `web`, `donnees`, `courrier` ; `database` sur `donnees` seul ; `mailpit` sur `courrier` et `courrier_ui`. Sur le réseau de Traefik, **seul** le conteneur `nginx` de cette application. Si « Isolated Deployment » a créé un réseau propre à l'application, contrôler ce réseau à la place de `dokploy-network`.
 
 ### Étape 8 : les cinq Schedules
 
@@ -273,7 +273,7 @@ Procédure de restauration : **non encore éprouvée** ; à rédiger après un e
 
 ### Deux variables fixées par le fichier, et la page « Données personnelles »
 
-Ces deux variables sont écrites **en dur** dans `compose.dokploy.yaml` (ancre `x-env-base`) : rien à saisir dans l'onglet Environment. Elles décrivent la préproduction à la page « Données personnelles » (`config/services.yaml` : `app.legal.emails_captures` et `app.legal.sauvegardes`, exposés à Twig par `config/packages/twig.yaml`).
+Ces deux variables sont écrites **en dur** dans `deploiement/dokploy/compose.yaml` (ancre `x-env-base`) : rien à saisir dans l'onglet Environment. Elles décrivent la préproduction à la page « Données personnelles » (`config/services.yaml` : `app.legal.emails_captures` et `app.legal.sauvegardes`, exposés à Twig par `config/packages/twig.yaml`).
 
 | Variable | Dokploy (fichier) | Défaut de `.env` (dev et variante VPS) | Rôle |
 |----------|-------------------|----------------------------------------|------|

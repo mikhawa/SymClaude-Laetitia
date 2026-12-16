@@ -48,7 +48,7 @@ flowchart LR
 | `Dockerfile`, cibles `prod` et `nginx-prod` | Images construites par GitHub Actions (job `image`, sur `main`) et publiées sur GHCR par SHA ; aucun code source sur le serveur | En place |
 | `scripts/` | `deployer.sh` (sauvegarde, migrations, bascule, contrôles), `sauvegarder.sh` et `restaurer.sh` (base et images, envoi chiffré restic), `test-fumee.sh`, `prod-local.sh` (essai local) | En place |
 | Sessions, limiteurs et cache | Dans `var/share`, volume partagé par `php` et `worker` : pas de Redis (un seul conteneur `php`) | En place |
-| `compose.dokploy.yaml`, `docker/nginx/prod-proxy/`, `dokploy.env.exemple` | Variante B : stack pour Dokploy (Traefik termine le TLS, nginx en HTTP clair sur le réseau de l'application, `migrations` ponctuel, Mailpit capture les emails, Schedules et Volume Backups de Dokploy) | En place (fichiers) ; déploiement à faire ([dokploy-preprod.md](../devops/dokploy-preprod.md)) |
+| `deploiement/dokploy/compose.yaml`, `docker/nginx/prod-proxy/`, `deploiement/dokploy/env.exemple` | Variante B : stack pour Dokploy (Traefik termine le TLS, nginx en HTTP clair sur le réseau de l'application, `migrations` ponctuel, Mailpit capture les emails, Schedules et Volume Backups de Dokploy) | En place (fichiers) ; déploiement à faire ([dokploy-preprod.md](../devops/dokploy-preprod.md)) |
 | Serveur VPS dédié (variante A) | Non commandé : l'exploitante lance les commandes, Claude ne se connecte jamais au serveur | Prévu |
 
 ## 3. Stack applicative

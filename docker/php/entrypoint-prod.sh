@@ -13,7 +13,7 @@
 # Exception explicite : PROD_LOCAL=1, posée UNIQUEMENT par compose.prod-local.yaml (essai local de la pile de
 # production, qui utilise légitimement « localhost » et Mailpit). Elle désactive seulement les refus de « localhost »
 # et de « mailer:1025 » ; le mot de passe de dev de la base reste refusé dans tous les cas.
-# Exception étroite : MAILER_CAPTURE=1, posée UNIQUEMENT par compose.dokploy.yaml (préproduction Dokploy dont les emails
+# Exception étroite : MAILER_CAPTURE=1, posée UNIQUEMENT par deploiement/dokploy/compose.yaml (préproduction Dokploy dont les emails
 # sont capturés par un service Mailpit de la pile, jamais envoyés). Elle n'autorise QUE le DSN exact
 # « smtp://mailpit:1025 » ; hors de ce mode, un DSN visant « mailpit » est refusé. « localhost » reste refusé.
 set -eu
