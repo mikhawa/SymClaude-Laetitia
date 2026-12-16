@@ -22,6 +22,10 @@
         <link rel="stylesheet" href="{{ asset('styles/app.css') }}">
         <link rel="stylesheet" href="{{ asset('@symfony/ux-live-component/live.min.css') }}">
         {{ langues.alternatives() }}
+        {% if mesure.estActive %}
+            {{ include('mesure/_configuration.html.twig') }}
+            <link rel="stylesheet" href="{{ asset('styles/mesure.css') }}">
+        {% endif %}
         {% block stylesheets %}{% endblock %}
 
         {% block javascripts %}
@@ -86,8 +90,10 @@
                 <nav class="footer-links" aria-label="{{ 'pied.informations_legales'|trans }}">
                     <a href="{{ path('app_mentions_legales') }}">{{ 'pied.mentions_legales'|trans }}</a>
                     <a href="{{ path('app_donnees_personnelles') }}">{{ 'pied.donnees_personnelles'|trans }}</a>
+                    {% if mesure.estActive %}<button type="button" class="footer-links__bouton" data-mesure-gerer>{{ 'mesure.gerer'|trans }}</button>{% endif %}
                 </nav>
             </div>
         </footer>
+        {% if mesure.estActive %}{{ include('mesure/_bandeau.html.twig') }}{% endif %}
     </body>
 </html>

@@ -305,3 +305,11 @@ mot_de_passe:
     lien_introuvable: "Lien de réinitialisation introuvable. Refaites une demande."
     lien_invalide: "Ce lien de réinitialisation est invalide ou a expiré. Refaites une demande."
     modifie: "Votre mot de passe a été modifié. Vous pouvez vous connecter."
+
+mesure:
+  titre: "Mesure d'audience"
+  texte: "Avec votre accord, ce site mesure sa fréquentation avec Matomo, hébergé par le CF2M, et dépose pour cela des cookies. Sans accord, rien n'est déposé et Matomo n'est pas contacté. Vous pouvez changer d'avis à tout moment."
+  en_savoir_plus: "En savoir plus (données personnelles)"
+  accepter: "Accepter"
+  refuser: "Refuser"
+  gerer: "Gérer les cookies"

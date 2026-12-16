@@ -304,3 +304,11 @@ mot_de_passe:
     lien_introuvable: "再設定リンクが見つかりません。もう一度お手続きください。"
     lien_invalide: "この再設定リンクは無効か、有効期限が切れています。もう一度お手続きください。"
     modifie: "パスワードを変更しました。ログインできます。"
+
+mesure:
+  titre: "アクセス解析"
+  texte: "同意いただいた場合、当サイトはCF2Mが運営するMatomoでアクセス状況を計測し、そのためにCookieを保存します。同意いただけない場合、何も保存されず、Matomoにも接続しません。同意はいつでも変更できます。"
+  en_savoir_plus: "詳しく見る（個人データの取り扱い）"
+  accepter: "同意する"
+  refuser: "同意しない"
+  gerer: "Cookieの設定"

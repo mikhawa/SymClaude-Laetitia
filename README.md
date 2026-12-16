@@ -81,6 +81,7 @@ docker compose exec php php bin/console app:messenger:purger-echecs --dry-run   
 - expédition simulée (transporteur fictif, numéro de suivi), remboursement simulé (aucun mouvement d'argent), emails à la cliente à chaque étape, chronologie de la commande et annulation d'une commande en attente de paiement dans « Mon compte » ; commandes en attente annulées après 24 heures ;
 - back-office EasyAdmin : pianos, catégories, commandes, comptes, stock ;
 - son des pianos : accord égrené au survol des cartes du catalogue (bouton « son » coupé par défaut) ; clavier jouable de 4 octaves sur la fiche d'un piano, au clavier d'ordinateur, à la souris ou au toucher ;
+- mesure d'audience Matomo en préproduction, avec bandeau de consentement : aucune requête vers Matomo sans accord (`MATOMO_URL` vide = suivi désactivé) ;
 - modes clair et sombre.
 
 Détails : [architecture](docs/architecture/overview.md) (§6.6 back-office, §6.7 démonstration, §6.8 langues, §6.10 expédition et remboursement) et [Docker](docs/devops/docker-setup.md).

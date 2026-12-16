@@ -51,6 +51,18 @@ flowchart LR
 | `deploiement/dokploy/compose.yaml`, `docker/nginx/prod-proxy/`, `deploiement/dokploy/env.exemple` | Variante B : stack pour Dokploy (Traefik termine le TLS, nginx en HTTP clair sur le réseau de l'application, `migrations` ponctuel, Mailpit capture les emails, Schedules et Volume Backups de Dokploy) | En place (fichiers) ; déploiement à faire ([dokploy-preprod.md](../devops/dokploy-preprod.md)) |
 | Serveur VPS dédié (variante A) | Non commandé : l'exploitante lance les commandes, Claude ne se connecte jamais au serveur | Prévu |
 
+### Mesure d'audience (Matomo, préproduction seulement, ADR 0015)
+
+Brique **en place** (2026-12-16), active seulement en préproduction Dokploy : `MATOMO_URL` et `MATOMO_SITE_ID` vides en dev et en test (`.env`), donc aucun suivi et CSP inchangée.
+
+| Élément | Rôle | État |
+|---------|------|------|
+| `src/Mesure/` | Configuration validée (une valeur invalide désactive le suivi, avec un avertissement) ; complément de la CSP par l'origine de Matomo (`script-src`, `connect-src`, `img-src`) seulement quand le suivi est actif, sur le site public comme sur le back-office | En place |
+| `assets/mesure/` | Consentement mémorisé dans le navigateur (6 mois), nettoyage des adresses et des titres avant envoi, chargement de `matomo.js` seulement après « Accepter » | En place |
+| `templates/mesure/` | Bandeau de consentement et balise de configuration (aucun script en ligne) | En place |
+
+Flux : sans accord, le navigateur n'envoie rien à Matomo et ne dépose aucun cookie `_pk_*`. Après « Accepter », les pages vues sont comptées (site n° 4). « Refuser » ou le retrait (lien « Gérer les cookies ») efface les cookies de mesure et arrête le suivi. Exploitation, réglages à obtenir du CF2M et contrôles : [dokploy-preprod.md](../devops/dokploy-preprod.md) § 5.
+
 ## 3. Stack applicative
 
 | Composant | Version (source) | Rôle | État |

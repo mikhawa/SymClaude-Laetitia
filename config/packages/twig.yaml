@@ -4,6 +4,7 @@ twig:
     globals:
         passerelle_stripe: '@App\Routing\PasserelleStripe'
         usage_stripe: '@App\Legal\UsageDeStripe'
+        mesure: '@App\Mesure\MesureAudience'
         demo_bandeau: '%app.demo.bandeau%'
         editrice_nom: '%app.editrice.nom%'
         editrice_email: '%app.editrice.email%'

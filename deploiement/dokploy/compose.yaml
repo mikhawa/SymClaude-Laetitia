@@ -54,6 +54,11 @@ x-php: &php
     STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
     STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
     DEMO_BANDEAU: "1"
+    # Mesure d'audience Matomo (CF2M) avec bandeau de consentement ; php et worker seulement (pas « migrations »).
+    # Syntaxe SANS deux-points : valeur par défaut seulement si la variable est ABSENTE de l'onglet Environment ; une valeur
+    # VIDE désactive le suivi (silencieusement). Une valeur mal formée désactive aussi le suivi, avec une erreur journalisée.
+    MATOMO_URL: ${MATOMO_URL-https://matomo.cf2m.tech/}
+    MATOMO_SITE_ID: ${MATOMO_SITE_ID-4}
     HEBERGEUR_NOM: ${HEBERGEUR_NOM:-}
     HEBERGEUR_ADRESSE: ${HEBERGEUR_ADRESSE:-}
   networks: [donnees, courrier]

@@ -25,9 +25,10 @@ Fichiers concernés, tous dans le dépôt :
 2. Prérequis
 3. Procédure pas à pas
 4. Mailpit : emails capturés, jamais envoyés
-5. Risques acceptés
-6. Dépannage
-7. Points à définir
+5. Mesure d'audience (Matomo)
+6. Risques acceptés
+7. Dépannage
+8. Points à définir
 
 ---
 
@@ -73,7 +74,7 @@ Le réseau de Traefik (ajouté par Dokploy à `nginx`) n'est pas déclaré dans 
 - `TRUSTED_PROXIES` est vide : Symfony ignore `X-Forwarded-*`.
 - nginx (`fastcgi-symfony-proxy.inc`) **fixe** le schéma (`HTTPS on`, `REQUEST_SCHEME https`), le port (443) et vide tous les en-têtes de transfert reçus. Un en-tête forgé ne peut donc pas changer les liens des emails ni le schéma.
 - L'IP du client vient du module `realip` de nginx (`default.conf.template`) : pour un pair des plages privées, nginx prend le **dernier** élément de `X-Forwarded-For` (ajouté par Traefik), `real_ip_recursive off`. Un élément forgé placé en tête est ignoré. Cela suppose que Traefik **ajoute** son entrée sans relayer tel quel l'en-tête reçu : le contrôle de l'étape 7 (IP dans les journaux de nginx) le vérifie.
-- Conséquence : l'IP reste forgeable par un conteneur voisin qui joindrait `nginx` directement. C'est la raison de l'isolation du déploiement (§ 3, étape 3) et c'est un risque accepté (§ 5).
+- Conséquence : l'IP reste forgeable par un conteneur voisin qui joindrait `nginx` directement. C'est la raison de l'isolation du déploiement (§ 3, étape 3) et c'est un risque accepté (§ 6).
 
 ---
 
@@ -144,12 +145,12 @@ Ne **pas** saisir les variables fixées par `deploiement/dokploy/compose.yaml` :
 Remarques :
 
 - `MARIADB_PASSWORD` et `MARIADB_ROOT_PASSWORD` ne sont lus **qu'à la création du volume** `database_data`. Les changer après le premier déploiement ne change pas le mot de passe de la base : il faut alors modifier le compte dans MariaDB (`ALTER USER`), sinon l'application ne se connecte plus.
-- Les valeurs sont écrites **en clair** dans un fichier `.env` sur le serveur partagé (risque accepté, § 5).
+- Les valeurs sont écrites **en clair** dans un fichier `.env` sur le serveur partagé (risque accepté, § 6).
 - `NGINX_HSTS` : rester à `max-age=300` au début. Après une à deux semaines sans incident, passer à `max-age=31536000; includeSubDomains` (entre guillemets doubles). **Jamais `preload`.**
 
 ### Étape 3 : « Isolated Deployment » avant le premier déploiement
 
-Activer **Isolated Deployment** dans les réglages de l'application, **avant** le premier déploiement. L'objectif : les autres applications du serveur ne partagent pas le réseau de `nginx` (voir § 1, dernier point, et § 5). Ce contrôle se refait **après chaque déploiement** (étape 7 et § 3, étape 10).
+Activer **Isolated Deployment** dans les réglages de l'application, **avant** le premier déploiement. L'objectif : les autres applications du serveur ne partagent pas le réseau de `nginx` (voir § 1, dernier point, et § 6). Ce contrôle se refait **après chaque déploiement** (étape 7 et § 3, étape 10).
 
 ### Étape 4 : deux domaines (onglet Domains)
 
@@ -162,7 +163,7 @@ Les deux domaines pointent vers `nginx` : c'est lui qui distingue la boutique et
 
 ### Étape 5 : premier déploiement
 
-Lancer **Deploy**. Ordre attendu : `database` en bonne santé, `migrations` (qui doit se terminer avec succès : les journaux se terminent sans erreur), puis `php` et `worker`, puis `nginx`. Si `migrations` échoue, `php` et `worker` ne démarrent pas (§ 6).
+Lancer **Deploy**. Ordre attendu : `database` en bonne santé, `migrations` (qui doit se terminer avec succès : les journaux se terminent sans erreur), puis `php` et `worker`, puis `nginx`. Si `migrations` échoue, `php` et `worker` ne démarrent pas (§ 7).
 
 ### Étape 6 : démo et premier administrateur
 
@@ -259,7 +260,7 @@ Procédure de restauration : **non encore éprouvée** ; à rédiger après un e
 4. **Redeploy**.
 5. Contrôles de l'étape 7 et journaux du service `migrations`.
 
-**Retour arrière.** Remettre l'ancien `IMAGE_TAG` (SHA précédent), puis **Redeploy**. Les migrations déjà jouées **ne sont pas annulées** : le retour fonctionne seulement si l'ancienne version accepte le schéma nouveau (migrations compatibles avec la version précédente). Si ce n'est pas le cas, restaurer la sauvegarde de l'étape 9 (procédure à éprouver, § 7).
+**Retour arrière.** Remettre l'ancien `IMAGE_TAG` (SHA précédent), puis **Redeploy**. Les migrations déjà jouées **ne sont pas annulées** : le retour fonctionne seulement si l'ancienne version accepte le schéma nouveau (migrations compatibles avec la version précédente). Si ce n'est pas le cas, restaurer la sauvegarde de l'étape 9 (procédure à éprouver, § 8).
 
 ---
 
@@ -297,7 +298,49 @@ Ce que la page « Données personnelles » dit alors, en résumé :
 
 ---
 
-## 5. Risques acceptés
+## 5. Mesure d'audience (Matomo)
+
+La préproduction mesure sa fréquentation avec **Matomo**, hébergé par le CF2M (site n° 4). Le suivi est **soumis à consentement** : tant que la visiteuse n'a pas accepté, le navigateur ne contacte pas Matomo et ne dépose aucun cookie de mesure. Décision et choix techniques : ADR 0015 (`docs/architecture/decisions/0015-…`, rédigée par `architecte`). Ce paragraphe ne répète que l'exploitation.
+
+### Réglages (onglet Environment)
+
+| Variable | Valeur attendue | Défaut du compose |
+|----------|-----------------|-------------------|
+| `MATOMO_URL` | adresse `https://` absolue finissant par `/` | `https://matomo.cf2m.tech/` |
+| `MATOMO_SITE_ID` | entier positif | `4` |
+
+- **Suivi actif** : les deux valeurs sont renseignées et valides, ou laissées aux défauts du compose.
+- **Suivi désactivé** : valeur vide, ou valeur invalide (ex. `MATOMO_URL=desactive`). Une valeur invalide ne fait pas échouer le démarrage : un avertissement est journalisé, et aucune mesure n'est faite.
+- Après modification de l'onglet : **Redeploy**.
+
+### Contrôles après déploiement
+
+Dans un navigateur en navigation privée, avec les outils de développement (onglet Réseau) ouverts :
+
+1. **Bandeau visible, rien envoyé avant l'accord** : le bandeau « mesure d'audience » apparaît en bas de page. L'onglet Réseau ne contient **aucune** requête vers `matomo.cf2m.tech` (ni `matomo.js`, ni `matomo.php`), et aucun cookie `_pk_*` n'est posé.
+2. **Accord** : cliquer sur « Accepter ». Les requêtes vers `matomo.cf2m.tech` apparaissent (`matomo.js`, puis `matomo.php`). La visite est visible dans Matomo (site n° 4) après quelques minutes.
+3. **Refus et retrait** : depuis un navigateur neuf, cliquer sur « Refuser » : aucune requête vers Matomo. Après un accord, le lien « Gérer les cookies » du pied de page (ou « Gérer la mesure d'audience » dans le menu du back-office) rouvre le bandeau. Un refus alors choisi recharge la page, et les requêtes vers Matomo cessent ; les cookies `_pk_*` sont effacés.
+4. **Politique de contenu** : l'origine de Matomo doit figurer dans la CSP, dans `script-src`, `connect-src` et `img-src` :
+   ```bash
+   curl -sI https://laetitia.cf2m.tech/ | grep -i content-security-policy
+   ```
+   La ligne doit contenir `https://matomo.cf2m.tech`. Sans suivi actif, cette origine est absente.
+
+### Réglages à obtenir du CF2M
+
+Ces points relèvent de l'administrateur de Matomo (CF2M) ; à confirmer par écrit avant la mise en ligne :
+
+- **anonymisation des adresses IP** sur au moins 2 octets ;
+- **durée de conservation** des journaux de visite : **à définir** avec le CF2M ;
+- **extensions** HeatmapSessionRecording, FormAnalytics et MediaAnalytics : à **désactiver côté site** (aucun enregistrement de session, de formulaire ni de média) ; à confirmer par le CF2M pour le site n° 4 ;
+- **origine du site n° 4** fixée à `https://laetitia.cf2m.tech` ;
+- **contrat de sous-traitance** entre l'éditrice et le CF2M : **à établir**.
+
+> **Rappel.** La page « Données personnelles » (`templates/legal/donnees_personnelles.{fr,en,ja}.html.twig`) décrit ces réglages : durée de conservation, anonymisation, hébergeur de Matomo. Tout changement de l'un d'eux exige de mettre à jour les trois gabarits **avant** le changement, comme pour les sauvegardes (§ 4).
+
+---
+
+## 6. Risques acceptés
 
 | Risque | Détail |
 |--------|--------|
@@ -310,7 +353,7 @@ Ce que la page « Données personnelles » dit alors, en résumé :
 
 ---
 
-## 6. Dépannage
+## 7. Dépannage
 
 ### Le service refuse de démarrer (`entrypoint-prod : … Démarrage refusé.`)
 
@@ -365,9 +408,10 @@ Consulter les journaux de `worker` (consommation de la file `async`). Les échec
 
 ---
 
-## 7. Points à définir
+## 8. Points à définir
 
 - **Adresse de l'hébergeur** (`HEBERGEUR_ADRESSE`) : à fournir par le CF2M.
 - **Volume Backups** : une sauvegarde par nuit, 7 conservées (à régler dans Dokploy, étape 9) ; **prestataire de stockage S3** : non encore choisi ; **procédure de restauration** : à éprouver.
 - **Fuseau des Schedules** : à vérifier dans Dokploy.
 - **Réseau réel après « Isolated Deployment »** : à confirmer par le contrôle de l'étape 7.
+- **Mesure d'audience (§ 5)** : durée de conservation des journaux Matomo, contrat de sous-traitance avec le CF2M, confirmation de l'anonymisation des IP et de la désactivation des extensions d'enregistrement ; alignement de `deploiement/dokploy/compose.yaml` et de `env.exemple` sur le comportement décrit au § 5 (désactivation par valeur vide ou invalide : à vérifier avant le déploiement).

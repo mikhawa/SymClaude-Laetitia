@@ -33,6 +33,10 @@ parameters:
     app.legal.emails_captures: '%env(bool:MAILER_CAPTURE)%'
     app.legal.sauvegardes: '%env(string:SAUVEGARDES)%'
 
+    # Mesure d'audience Matomo (variables MATOMO_URL et MATOMO_SITE_ID, voir .env) : vides = aucun suivi, CSP inchangée.
+    app.mesure.url: '%env(string:MATOMO_URL)%'
+    app.mesure.site_id: '%env(string:MATOMO_SITE_ID)%'
+
 services:
     # default configuration for services in *this* file
     _defaults:

@@ -236,6 +236,9 @@ img { max-width: 100%; height: auto; display: block; }
 .site-footer p { margin: 0; }
 .site-footer .footer-note { margin-top: var(--space-1); }
 .footer-links { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-2); }
+/* Bouton « Gérer les cookies » : présenté comme les liens voisins. */
+.footer-links__bouton { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; cursor: pointer; }
+.footer-links__bouton:hover { color: var(--accent-hover); }
 
 /* ---------------------------------------------------------------
  * Messages flash

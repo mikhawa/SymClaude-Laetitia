@@ -16,6 +16,11 @@ return [
         'path' => './assets/app.js',
         'entrypoint' => true,
     ],
+    // Entrée du back-office EasyAdmin (sans Turbo ni Stimulus), ajoutée seulement si le suivi est actif.
+    'mesure' => [
+        'path' => './assets/mesure/demarrage.js',
+        'entrypoint' => true,
+    ],
     '@hotwired/stimulus' => [
         'version' => '3.2.2',
     ],

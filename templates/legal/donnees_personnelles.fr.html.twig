@@ -116,22 +116,81 @@
                 <a href="https://stripe.com/fr-be/privacy" rel="noopener noreferrer">politique de confidentialité de Stripe</a> ;
             </li>
             {% endif %}
+            {% if mesure.estActive %}
+            <li>
+                <strong>Matomo</strong> (<code>matomo.cf2m.tech</code>), outil de mesure d'audience hébergé par le CF2M, qui le fait fonctionner pour le compte de l'éditrice,
+                <strong>seulement si vous l'avez accepté</strong> : votre navigateur lui transmet alors les pages que vous consultez (voir « Mesure d'audience ») ;
+            </li>
+            {% endif %}
             <li><strong>un service de stockage chiffré hors du serveur</strong> pour les sauvegardes : les sauvegardes y sont chiffrées avant l'envoi ; prestataire non encore choisi.</li>
         </ul>
         <p>
+            {% if mesure.estActive %}
+            Le site n'utilise aucun réseau social intégré ni aucune police ou ressource hébergée chez un tiers. Son seul outil d'analyse
+            d'audience est Matomo (voir « Mesure d'audience ») : <strong>sans votre accord, votre navigateur ne contacte que le site lui-même</strong> ;
+            après votre accord, il contacte aussi <code>matomo.cf2m.tech</code>.
+            {% else %}
             Le site n'utilise aucun outil d'analyse d'audience, aucun réseau social intégré, aucune police ni ressource
             hébergée chez un tiers : votre navigateur ne contacte que le site lui-même.
+            {% endif %}
             Lors de la création d'un compte ou d'un changement de mot de passe, le site peut vérifier que le mot de passe ne
             figure pas dans une fuite de données connue ; seul un fragment d'une empreinte du mot de passe est alors envoyé
             au service « Have I Been Pwned », jamais le mot de passe ni votre adresse email.
         </p>
 
+        {% if mesure.estActive %}
+        <h2>Mesure d'audience</h2>
+        <p>
+            <strong>Finalité :</strong> connaître la fréquentation du site (pages vues, provenance des visites) pour l'améliorer.
+            <strong>Base légale :</strong> votre consentement (art. 6.1.a RGPD), que vous donnez ou refusez dans le bandeau affiché en bas de page.
+        </p>
+        <ul>
+            <li>
+                <strong>Destinataire :</strong> Matomo, hébergé par le CF2M (<code>matomo.cf2m.tech</code>), qui le fait fonctionner pour le compte de l'éditrice.
+                Si vous acceptez, votre navigateur lui envoie l'adresse de la page consultée, son titre, la page précédente, la date et l'heure, votre adresse IP,
+                ainsi que des caractéristiques techniques de votre navigateur (système, taille d'écran, langue).
+                L'adresse est nettoyée avant l'envoi : <strong>seuls le numéro de page et la catégorie du catalogue sont conservés</strong> comme paramètres,
+                et les jetons et identifiants (lien de réinitialisation du mot de passe, compte, commande, paiement) sont remplacés par un marqueur.
+                Les pages du back-office sont comptées de la même façon, avec un titre générique.
+            </li>
+            <li>
+                <strong>Liens sortants et téléchargements :</strong> sur le site public, les clics sur un lien vers un autre site ou sur un fichier à télécharger sont aussi comptés
+                (adresse de destination en <code>https://</code> seulement). <strong>Les liens email (<code>mailto:</code>) et téléphoniques sont exclus.</strong>
+                Le back-office n'envoie aucun suivi de liens.
+            </li>
+            <li>
+                <strong>Avant votre accord, ou si vous refusez :</strong> aucune requête n'est envoyée à Matomo, aucun cookie de mesure n'est déposé, et les cookies de mesure déjà présents sont effacés.
+            </li>
+            <li>
+                <strong>Cookies déposés seulement après accord :</strong> <code>_pk_id</code> (identifiant de visiteur, 6 mois), <code>_pk_ses</code> (session de visite, 30 minutes)
+                et <code>_pk_ref</code> (origine de la visite, 6 mois). Votre choix est mémorisé dans le stockage local de votre navigateur
+                (clé <code>consentement_mesure</code>, jamais envoyée au serveur) pendant 6 mois, puis la question vous est reposée.
+            </li>
+            <li>
+                <strong>Retirer votre accord :</strong> cliquez sur « Gérer les cookies » en bas de n'importe quelle page (ou « Gérer la mesure d'audience » dans le menu du back-office), puis sur « Refuser » :
+                les cookies de mesure sont effacés et le suivi s'arrête aussitôt, y compris dans vos autres onglets ouverts.
+                Vous pouvez aussi effacer les cookies et le stockage du site dans les réglages de votre navigateur.
+            </li>
+            <li>
+                <strong>Conservation :</strong> les données de mesure sont conservées par le CF2M, dans Matomo, selon la durée qu'il a paramétrée.
+            </li>
+        </ul>
+        {% endif %}
+
         <h2>Cookies et stockage local</h2>
+        {% if mesure.estActive %}
+        <p>
+            Le site utilise des cookies et un stockage <strong>strictement nécessaires</strong> à son fonctionnement ou à un réglage que vous avez demandé,
+            qui ne demandent pas votre accord. Les <strong>cookies de mesure d'audience</strong> (<code>_pk_id</code>, <code>_pk_ses</code>, <code>_pk_ref</code>) ne sont déposés
+            <strong>qu'avec votre accord</strong>. Aucun cookie publicitaire ou de traçage n'est déposé.
+        </p>
+        {% else %}
         <p>
             Le site n'utilise <strong>que des cookies et un stockage strictement nécessaires</strong> à son fonctionnement
             ou à un réglage que vous avez demandé. Aucun cookie publicitaire, de mesure d'audience ou de traçage n'est
             déposé : <strong>aucune bannière de consentement n'est donc nécessaire</strong>.
         </p>
+        {% endif %}
         <table>
             <thead>
                 <tr><th>Nom</th><th>Rôle</th><th>Durée</th></tr>
@@ -167,6 +226,22 @@
                     <td>Mémoriser l'activation du son des pianos (coupé par défaut). Reste sur votre appareil, n'est jamais envoyé au serveur.</td>
                     <td>Jusqu'à effacement par vos soins</td>
                 </tr>
+                {% if mesure.estActive %}
+                <tr>
+                    <td>Stockage local du navigateur, clé <code>consentement_mesure</code> (ce n'est pas un cookie)</td>
+                    <td>Mémoriser votre choix (accepté ou refusé) pour la mesure d'audience. Reste sur votre appareil, n'est jamais envoyé au serveur.</td>
+                    <td>6 mois, puis la question est reposée</td>
+                </tr>
+                <tr>
+                    \g<1>6 mois</td>
+                </tr>
+                <tr>
+                    \g<1>                <tr>
+                    <td>Cookie <code>_pk_ref</code> (Matomo)</td>
+                    <td>Mémoriser l'origine de la visite (site d'où vous venez) pour la mesure d'audience. Déposé <strong>uniquement après votre accord</strong>.</td>
+                    <td>6 mois</td>
+                </tr>
+                {% endif %}
             </tbody>
         </table>
         <p>
