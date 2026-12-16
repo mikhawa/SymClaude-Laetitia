@@ -28,5 +28,10 @@ essai ko MAILER_DSN=smtp://mailer:1025 MAILER_CAPTURE=1
 essai ko MAILER_DSN=smtp://localhost:1025 MAILER_CAPTURE=1
 essai ko MAILER_DSN=smtp://mailpit:1025 MAILER_CAPTURE=1 DATABASE_URL='mysql://app:app_dev_password@database/app'
 essai ok MAILER_DSN=smtp://u:p@smtp.exemple.org:587
+essai ok MAILER_DSN=smtp://u:p@smtp.exemple.org:587 DATABASE_URL='mysql://app:0f3a9c@database:3306/app?serverVersion=11.4.0-MariaDB&charset=utf8mb4'
+essai ok MAILER_DSN=smtp://u:p@smtp.exemple.org:587 DATABASE_URL='mysql://app:a%40b@database:3306/app'
+essai ko MAILER_DSN=smtp://u:p@smtp.exemple.org:587 DATABASE_URL='mysql://app:a@b@database:3306/app'
+essai ko MAILER_DSN=smtp://u:p@smtp.exemple.org:587 DATABASE_URL='mysql://app:a+b@database:3306/app'
+essai ko MAILER_DSN=smtp://u:p@smtp.exemple.org:587 DATABASE_URL='mysql://app:a/b$c@database:3306/app'
 essai ok PROD_LOCAL=1 MAILER_DSN=smtp://mailer:1025
 exit "$echec"

@@ -48,6 +48,13 @@ done
 [ "${#APP_SECRET}" -ge 32 ] || refuser "APP_SECRET est trop court (32 caractères au moins : openssl rand -hex 32)."
 
 verifier_absent DATABASE_URL app_dev_password
+# Le mot de passe de la base est inséré dans l'URL : il ne doit contenir que des caractères sûrs (hexadécimal, ou
+# déjà encodé en pourcentage). Un « @ », « / », « + », « : » ou « $ » casserait l'URL ou serait mal décodé.
+mdp_base="$(printf '%s' "$DATABASE_URL" | sed -n 's#^[A-Za-z][A-Za-z0-9+.-]*://[^:/@]*:\(.*\)@[^@]*$#\1#p')"
+if [ -n "$mdp_base" ]; then
+    printf '%s' "$mdp_base" | grep -Eq '^[A-Za-z0-9._~%-]+$' \
+        || refuser "le mot de passe de DATABASE_URL contient des caractères à encoder (utiliser openssl rand -hex 24)."
+fi
 if [ "${PROD_LOCAL:-}" = "1" ]; then
     echo "entrypoint-prod : PROD_LOCAL=1, essai local : localhost et Mailpit autorisés." >&2
 else

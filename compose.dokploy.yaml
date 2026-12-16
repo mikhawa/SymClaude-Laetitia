@@ -21,31 +21,37 @@ x-journaux: &journaux
     max-file: "5"
 
 # Durcissement commun aux conteneurs PHP (FPM, worker, migrations).
+# Environnement minimal exigé par l'entrypoint (partagé avec le service « migrations », qui n'a besoin de rien d'autre).
+x-env-base: &env-base
+  # « environment » est fixé ici, pas par l'utilisateur : un Environment mal rempli ne peut pas faire passer la
+  # préproduction en mode dev ou debug (l'entrypoint le refuse aussi).
+  APP_ENV: prod
+  APP_DEBUG: "0"
+  APP_SECRET: ${APP_SECRET:?APP_SECRET manquant (openssl rand -hex 32)}
+  # MARIADB_PASSWORD DOIT être hexadécimal (openssl rand -hex 24) : insérée telle quelle dans l'URL, sans encodage.
+  # L'entrypoint refuse un mot de passe qui casserait l'URL.
+  DATABASE_URL: mysql://app:${MARIADB_PASSWORD:?MARIADB_PASSWORD manquant (openssl rand -hex 24)}@database:3306/app?serverVersion=11.4.0-MariaDB&charset=utf8mb4
+  DEFAULT_URI: https://${DOMAINE:?DOMAINE manquant}
+  SYMFONY_TRUSTED_HOSTS: ${SYMFONY_TRUSTED_HOSTS:?SYMFONY_TRUSTED_HOSTS manquant (voir dokploy.env.exemple)}
+  # AUCUN proxy de confiance : PHP ignore X-Forwarded-*. nginx (realip + fastcgi-symfony-proxy.inc) fournit l'IP du
+  # client et force HTTPS / port 443. Voir docker/nginx/prod-proxy/.
+  TRUSTED_PROXIES: ""
+  # Emails capturés par Mailpit : exception étroite du garde-fou (n'autorise que smtp://mailpit:1025).
+  MAILER_CAPTURE: "1"
+  MAILER_DSN: smtp://mailpit:1025
+
+# Durcissement commun aux conteneurs PHP (FPM, worker, migrations).
 x-php: &php
   image: ${IMAGE:?IMAGE manquante (onglet Environment)}:php-${IMAGE_TAG:?IMAGE_TAG manquante (onglet Environment)}${DIGEST_PHP:-}
-  environment: &php-env
-    # « environment » est fixé ici, pas par l'utilisateur : un Environment mal rempli ne peut pas faire passer la
-    # préproduction en mode dev ou debug (l'entrypoint le refuse aussi).
-    APP_ENV: prod
-    APP_DEBUG: "0"
-    APP_SECRET: ${APP_SECRET:?APP_SECRET manquant (openssl rand -hex 32)}
-    # Mot de passe en hexadécimal (openssl rand -hex 24) : aucun encodage d'URL nécessaire.
-    DATABASE_URL: mysql://app:${MARIADB_PASSWORD:?MARIADB_PASSWORD manquant}@database:3306/app?serverVersion=11.4.0-MariaDB&charset=utf8mb4
-    DEFAULT_URI: https://${DOMAINE:?DOMAINE manquant}
-    SYMFONY_TRUSTED_HOSTS: ${SYMFONY_TRUSTED_HOSTS:?SYMFONY_TRUSTED_HOSTS manquant (voir dokploy.env.exemple)}
-    # Traefik -> nginx -> FastCGI : l'IP vue par PHP est celle de Traefik sur dokploy-network (réseau privé Docker).
-    # Les en-têtes X-Forwarded-* ne sont crus que d'un pair de ces plages (voir docs/devops : risque d'un conteneur voisin).
-    TRUSTED_PROXIES: private_ranges
-    # Emails capturés par Mailpit : exception étroite du garde-fou (n'autorise que smtp://mailpit:1025).
-    MAILER_CAPTURE: "1"
-    MAILER_DSN: smtp://mailpit:1025
+  environment:
+    <<: *env-base
     PAYMENT_GATEWAY: ${PAYMENT_GATEWAY:-fake}
     STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
     STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
     DEMO_BANDEAU: "1"
     HEBERGEUR_NOM: ${HEBERGEUR_NOM:-}
     HEBERGEUR_ADRESSE: ${HEBERGEUR_ADRESSE:-}
-  networks: [web, donnees]
+  networks: [donnees, courrier]
   restart: unless-stopped
   logging: *journaux
   security_opt:
@@ -63,18 +69,23 @@ services:
     image: ${IMAGE:?IMAGE manquante (onglet Environment)}:nginx-${IMAGE_TAG:?IMAGE_TAG manquante (onglet Environment)}${DIGEST_NGINX:-}
     environment:
       DOMAINE: ${DOMAINE:?DOMAINE manquant}
-      # HSTS : posé par nginx seulement si Traefik a reçu la requête en HTTPS (X-Forwarded-Proto).
+      # HSTS : toujours envoyé (le site n'est servi qu'en HTTPS par Traefik).
       NGINX_HSTS: ${NGINX_HSTS:-max-age=300}
       # Gabarits « derrière un proxy » (HTTP clair, sans TLS) au lieu des gabarits TLS par défaut de l'image.
       NGINX_ENVSUBST_TEMPLATE_DIR: /etc/nginx/templates-proxy
-      NGINX_ENVSUBST_FILTER: ^(DOMAINE|NGINX_HSTS)$$
-    # AUCUN port publié (Traefik occupe 80 et 443 sur l'hôte) : domaine = nginx, port 80, dans l'onglet Domains.
+      NGINX_ENVSUBST_FILTER: ^(DOMAINE|NGINX_HSTS|MAILPIT_DOMAINE)$$
+      # Sous-domaine de l'interface Mailpit (second domaine Dokploy -> nginx:80).
+      MAILPIT_DOMAINE: ${MAILPIT_DOMAINE:?MAILPIT_DOMAINE manquant (ex. mailpit-laetitia.cf2m.tech)}
+    # AUCUN port publié (Traefik occupe 80 et 443 sur l'hôte) : deux domaines (boutique et Mailpit) = nginx, port 80,
+    # dans l'onglet Domains. nginx est le SEUL service que Traefik doit joindre.
     expose:
       - "80"
     volumes:
       - uploads:/var/www/html/public/uploads/products:ro
       - media_cache:/var/www/html/public/media/cache:ro
-    networks: [web]
+    # « web » : vers php (FastCGI). « courrier_ui » : vers l'interface de Mailpit seulement. Dokploy y ajoute
+    # dokploy-network (ou le réseau de l'application si « Isolated Deployment »).
+    networks: [web, courrier_ui]
     depends_on:
       php:
         condition: service_healthy
@@ -99,6 +110,9 @@ services:
   migrations:
     <<: *php
     command: ["php", "bin/console", "doctrine:migrations:migrate", "-n", "--allow-no-migration"]
+    # Base de données seulement, environnement minimal (l'entrypoint exige quand même secret, URL, hôtes et DSN).
+    environment: *env-base
+    networks: [donnees]
     restart: "no"
     mem_limit: 256m
     depends_on:
@@ -107,6 +121,7 @@ services:
 
   php:
     <<: *php
+    networks: [web, donnees, courrier]
     mem_limit: 768m
     volumes:
       - uploads:/var/www/html/public/uploads/products
@@ -164,19 +179,19 @@ services:
     cap_drop: [ALL]
     cap_add: [CHOWN, SETGID, SETUID, DAC_OVERRIDE, FOWNER]
 
-  # Capture des emails (jamais d'envoi réel). SMTP (1025) joignable seulement sur le réseau interne « donnees ».
-  # Interface web protégée par MP_UI_AUTH, exposée par un domaine Dokploy (voir la documentation) : chemin /mailpit
-  # (MP_WEBROOT) du même domaine, service « mailpit », port 8025. Messages gardés en MÉMOIRE seulement (ils contiennent
-  # des données personnelles de démonstration) : perdus au redémarrage, au plus 500 conservés.
+  # Capture des emails (jamais d'envoi réel). AUCUN lien avec Traefik : le SMTP (1025) n'est joignable que depuis le réseau
+  # interne « courrier » (php, worker) ; l'interface web (8025) que depuis « courrier_ui » (nginx), qui la publie sur un
+  # sous-domaine dédié (MAILPIT_DOMAINE, origine distincte de la boutique). Authentification : MP_UI_AUTH, SECRET DE NIVEAU
+  # ADMINISTRATEUR (on y lit les liens de réinitialisation de mot de passe de n'importe quel compte). Messages en MÉMOIRE
+  # seulement (données personnelles de démonstration) : perdus au redémarrage, 500 au plus.
   mailpit:
     image: axllent/mailpit:v1.35.0@sha256:e8e223dffcee725fc0e54371980e4c640a8994bcc38426a381f71988ef0749ec
     environment:
       MP_UI_AUTH: ${MAILPIT_UI_AUTH:?MAILPIT_UI_AUTH manquant (utilisateur:mot_de_passe, voir dokploy.env.exemple)}
-      MP_WEBROOT: ${MAILPIT_WEBROOT:-mailpit}
       MP_MAX_MESSAGES: "500"
     expose:
       - "8025"
-    networks: [donnees]
+    networks: [courrier, courrier_ui]
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
       interval: 15s
@@ -198,6 +213,11 @@ networks:
   web: {}
   # Interne : aucune sortie vers Internet, inaccessible à nginx.
   donnees:
+    internal: true
+  # Internes : SMTP de Mailpit (php, worker) et interface de Mailpit (nginx). Aucune sortie, aucun lien avec Traefik.
+  courrier:
+    internal: true
+  courrier_ui:
     internal: true
 
 # Volumes nommés uniquement (Dokploy les nomme <application>_<volume> ; « Volume Backups » : database_data et uploads).

@@ -141,7 +141,7 @@ jobs:
           for passerelle in fake stripe; do
             IMAGE=ghcr.io/exemple/depot IMAGE_TAG=ci DOMAINE=demo.exemple.org PAYMENT_GATEWAY="$passerelle" \
               APP_SECRET=0123456789abcdef0123456789abcdef MARIADB_PASSWORD=x MARIADB_ROOT_PASSWORD=y \
-              SYMFONY_TRUSTED_HOSTS='^demo\.exemple\.org\z' MAILPIT_UI_AUTH=u:p \
+              SYMFONY_TRUSTED_HOSTS='^demo\.exemple\.org\z' MAILPIT_UI_AUTH=u:p MAILPIT_DOMAINE=mailpit.exemple.org \
               docker compose -f compose.dokploy.yaml --env-file /dev/null config -q
           done
           # Garde-fou de l'entrypoint (MAILER_CAPTURE) : cas acceptés et refusés.

@@ -4,23 +4,30 @@
 # Ce nginx écoute en CLAIR sur le port 80, sans redirection ni TLS : Traefik s'en charge. Il n'est joignable que par les
 # réseaux Docker (aucun port publié).
 #   DOMAINE     nom de domaine public (ex. laetitia.cf2m.tech) : seul hôte servi
-#   NGINX_HSTS  valeur de Strict-Transport-Security, envoyée SEULEMENT si Traefik indique HTTPS (X-Forwarded-Proto), voir en-tetes.inc
+#   NGINX_HSTS  valeur de Strict-Transport-Security (le site n'est servi qu'en HTTPS par Traefik : toujours envoyée), voir en-tetes.inc
+#   MAILPIT_DOMAINE  sous-domaine de l'interface Mailpit (origine distincte de la boutique), proxifié vers mailpit:8025
 # Substitution : filtre NGINX_ENVSUBST_FILTER (compose.dokploy.yaml) ; les variables nginx ($uri, $host...) ne sont pas touchées.
 
 # Journal d'accès sans chaîne de requête (jetons de vérification d'email : ?signature=...&token=...) :
 # $uri n'en contient pas. Le segment de jeton de la réinitialisation de mot de passe est masqué.
 # Ni référent (il pourrait porter une chaîne de requête) ni cookies.
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ""      close;
+}
+
 map $uri $uri_journal {
     ~^(?<debut>/mot-de-passe-oublie/reinitialiser/)[^/]+ "${debut}***";
     default $uri;
 }
 
-# HSTS seulement pour les requêtes arrivées en HTTPS chez Traefik (en-tête X-Forwarded-Proto). Forgé par un autre
-# conteneur du réseau, il ne produit qu'un en-tête HSTS sur une réponse HTTP, que les navigateurs ignorent.
-map $http_x_forwarded_proto $hsts {
-    https "${NGINX_HSTS}";
-    default "";
-}
+# IP réelle du client : Traefik (réseau Docker privé) ajoute l'IP du client en DERNIER élément de X-Forwarded-For.
+# Seuls les pairs des plages privées sont crus ; real_ip_recursive off = dernier élément (jamais un élément forgé en tête).
+set_real_ip_from 10.0.0.0/8;
+set_real_ip_from 172.16.0.0/12;
+set_real_ip_from 192.168.0.0/16;
+real_ip_header X-Forwarded-For;
+real_ip_recursive off;
 
 log_format maison '$remote_addr [$time_local] "$request_method $uri_journal $server_protocol" '
                   '$status $body_bytes_sent "$http_user_agent" $request_time';
@@ -61,13 +68,13 @@ server {
     # Rapports CSP : corps de 16 Kio au plus (le contrôleur en accepte 8 Kio).
     location = /csp-rapport {
         client_max_body_size 16k;
-        include /etc/nginx/fastcgi-symfony.inc;
+        include /etc/nginx/fastcgi-symfony-proxy.inc;
     }
 
     # Webhook de Stripe (ADR 0013 § 4) : corps de 256 Kio au plus (un événement en pèse quelques Kio).
     location = /webhook/stripe {
         client_max_body_size 256k;
-        include /etc/nginx/fastcgi-symfony.inc;
+        include /etc/nginx/fastcgi-symfony-proxy.inc;
     }
 
     # Ressources versionnées par AssetMapper : le nom change avec le contenu, cache d'un an.
@@ -110,12 +117,35 @@ server {
     }
 
     location @symfony {
-        include /etc/nginx/fastcgi-symfony.inc;
+        include /etc/nginx/fastcgi-symfony-proxy.inc;
     }
 
     # Aucun script PHP n'est exécutable par son URL.
     location ~ \.php$ {
         return 404;
+    }
+}
+
+# --- Interface Mailpit : origine séparée (sous-domaine), derrière Traefik comme le site --------------------------
+# Mailpit n'a aucun lien avec Traefik : seul nginx le joint (réseau interne « courrier_ui »). L'authentification est celle de
+# Mailpit (MP_UI_AUTH). Résolution par variable : nginx démarre même si Mailpit est momentanément absent.
+server {
+    listen 80;
+    server_name ${MAILPIT_DOMAINE};
+
+    include /etc/nginx/conf.d/en-tetes.inc;
+    resolver 127.0.0.11 valid=10s;
+
+    location / {
+        set $mailpit http://mailpit:8025;
+        proxy_pass $mailpit;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        # WebSocket (mise à jour en direct de la liste).
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_read_timeout 1h;
+        client_max_body_size 1m;
     }
 }
 
