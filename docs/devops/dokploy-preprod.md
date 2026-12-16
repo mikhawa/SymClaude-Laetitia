@@ -80,16 +80,18 @@ Le réseau de Traefik (ajouté par Dokploy à `nginx`) n'est pas déclaré dans 
 ## 2. Prérequis
 
 - [ ] La modification est **fusionnée dans `main`**.
-- [ ] Le job **« image »** (`Image de production (GHCR)`) de la CI est **vert** sur ce commit de `main` (onglet Actions de GitHub). Il ne tourne que sur `main`, après la CI.
-- [ ] Le **SHA complet** (40 caractères) du commit est noté :
+- [ ] Les **Actions sont activées sur le dépôt qui déploie** (ici le fork `mikhawa/SymClaude-Laetitia`) : onglet Actions, bouton « I understand my workflows, go ahead and enable them ». Sur un fork, elles sont désactivées par défaut.
+- [ ] Le job **« image »** (`Image de production (GHCR)`) de la CI est **vert** sur ce commit de `main` (onglet Actions du dépôt). Il ne tourne que sur `main`, après la CI.
+- [ ] Le **SHA complet** (40 caractères) du commit est noté. Le SHA est celui du dernier commit de `main` dont le job image est vert :
   ```bash
   git fetch origin main && git rev-parse origin/main
   ```
-- [ ] Les images `php-<sha>` et `nginx-<sha>` sont **téléchargeables sans jeton** (paquet GHCR public, voir [vps-preprod.md](vps-preprod.md) § 6.1) :
+- [ ] Le paquet GHCR `ghcr.io/mikhawa/symclaude-laetitia` est **public** (GitHub → Packages → Package settings → Change visibility → Public), et les images `php-<sha>` et `nginx-<sha>` sont **téléchargeables sans jeton** (voir [vps-preprod.md](vps-preprod.md) § 6.1) :
   ```bash
-  docker manifest inspect ghcr.io/laetitiabraun/symclaude:php-<sha>
-  docker manifest inspect ghcr.io/laetitiabraun/symclaude:nginx-<sha>
+  docker manifest inspect ghcr.io/mikhawa/symclaude-laetitia:php-<sha>
+  docker manifest inspect ghcr.io/mikhawa/symclaude-laetitia:nginx-<sha>
   ```
+  Les étiquettes `sha256-…` affichées par l'interface GHCR ne sont **pas** des images : ne jamais les utiliser.
 - [ ] Deux enregistrements DNS pointent vers l'adresse IP du serveur Dokploy (à obtenir auprès du CF2M) : `laetitia.cf2m.tech` et `mailpit-laetitia.cf2m.tech`. Contrôle : `dig +short laetitia.cf2m.tech` et `dig +short mailpit-laetitia.cf2m.tech`.
 - [ ] Les secrets sont générés **à l'avance** (§ 3, étape 2), sur un poste de confiance, et ne sont notés nulle part dans le dépôt.
 
@@ -103,7 +105,7 @@ Dans cet ordre.
 
 Dans Dokploy, créer un projet, puis un service de type **Compose** :
 
-- dépôt Git : `https://github.com/LaetitiaBraun/SymClaude.git` (dépôt public, pas de clé à fournir) ;
+- dépôt Git : `https://github.com/mikhawa/SymClaude-Laetitia.git` (fork public, pas de clé à fournir) ; les Actions doivent être activées sur ce fork (§ 2) ;
 - branche : `main` ;
 - chemin du fichier Compose : `./deploiement/dokploy/compose.yaml`.
 
@@ -122,8 +124,8 @@ openssl rand -hex 16   # mot de passe de l'interface Mailpit (voir MAILPIT_UI_AU
 
 | Variable | Valeur |
 |----------|--------|
-| `IMAGE` | `ghcr.io/laetitiabraun/symclaude` (minuscules) |
-| `IMAGE_TAG` | le **SHA complet** de `main` (§ 2) |
+| `IMAGE` | `ghcr.io/mikhawa/symclaude-laetitia` (minuscules ; paquet à rendre public, § 2) |
+| `IMAGE_TAG` | le **SHA git complet** (40 caractères) de `main` (§ 2). Jamais une étiquette `sha256-…` affichée par GHCR |
 | `DIGEST_PHP`, `DIGEST_NGINX` | vides (facultatifs : épinglage par digest, `@sha256:…`) |
 | `DOMAINE` | `laetitia.cf2m.tech` (sans schéma ni barre oblique) |
 | `SYMFONY_TRUSTED_HOSTS` | `^laetitia\.cf2m\.tech\z` (regex ancrée, point échappé, fin par `\z`) |
@@ -251,7 +253,7 @@ Procédure de restauration : **non encore éprouvée** ; à rédiger après un e
 
 **Mise à jour.** Ordre à respecter : une sauvegarde avant le déploiement, puisque le déploiement joue les migrations.
 
-1. Vérifier que le job « image » de la CI est vert pour le nouveau commit de `main`, et noter son SHA complet.
+1. Le nouveau SHA est celui du **dernier commit de `main` dont le job « image » est vert** (onglet Actions du dépôt) ; le noter en entier (40 caractères). Ne pas utiliser une étiquette `sha256-…`.
 2. Lancer une **sauvegarde manuelle** des volumes `database_data` et `uploads` (Volume Backups).
 3. Dans l'onglet Environment, remplacer `IMAGE_TAG` par le nouveau SHA.
 4. **Redeploy**.
@@ -344,6 +346,14 @@ Requête avec un `Host` inconnu : `nginx` répond par `return 444` (connexion fe
 ### 502 ou 503 de Traefik
 
 `nginx` ou `php` ne répond pas. Vérifier l'état des conteneurs (`docker ps`, colonne STATUS : `healthy` attendu pour `php`) et les journaux de `php`. `nginx` attend `php` en bonne santé.
+
+### Échec du pull : « failed to resolve reference … php-sha256-… : not found »
+
+`IMAGE_TAG` contient une étiquette `sha256-…` (attestation ou signature affichée par GHCR), pas une image. Remplacer la valeur par le **SHA git complet** de `main` dont le job « image » est vert, puis Redeploy.
+
+### Échec du pull : « unauthorized » ou « denied »
+
+Le paquet GHCR est **privé**. Le passer en **Public** (GitHub → Packages → `symclaude-laetitia` → Package settings → Change visibility), ou déclarer un registre GHCR dans Dokploy avec un jeton `read:packages`, puis Redeploy.
 
 ### Images des pianos absentes
 
